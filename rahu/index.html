@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ราหูกลืนตะวัน</title>
-<meta name="claude:search" content="เกมต่อสู้ 2 มิติตัวต่อตัวภาษาไทย เลือกฮีโร่ชาวพระนคร 6 คน เช่น กุ๊กตลาดโต้รุ่ง นางรำร้อยมาลัย และนายหนังตะลุง สู้กันเป็นยก มีคอมโบ ท่าพิเศษ ไม้ตาย และโหมดเนื้อเรื่องที่จบด้วยการสู้กาฬราหูผู้กลืนดวงตะวัน เล่นคนเดียว สองคนบนคีย์บอร์ดเดียว จอย หรือจอสัมผัส แนวไฟติงเกมตู้อาร์เคด ภาพการ์ตูนเส้นหนาสีแดงส้ม">
+<meta name="claude:search" content="เกมต่อสู้ 2 มิติตัวต่อตัวภาษาไทย เลือกฮีโร่ชาวพระนคร 6 คน เช่น กุ๊กตลาดโต้รุ่ง นางรำร้อยมาลัย และนายหนังตะลุง สู้กันเป็นยก มีคอมโบ ท่าพิเศษ ไม้ตาย และโหมดเนื้อเรื่องที่จบด้วยการสู้กาฬราหูผู้กลืนดวงตะวัน เล่นคนเดียว ออนไลน์กับเพื่อนที่เปิดหน้านี้พร้อมกัน สองคนบนคีย์บอร์ดเดียว จอย หรือจอสัมผัส แนวไฟติงเกมตู้อาร์เคด ภาพการ์ตูนเส้นหนาสีแดงส้ม">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Kanit:ital,wght@0,600;0,800;1,800;1,900&display=swap" rel="stylesheet">
@@ -19,6 +19,7 @@
       <button id="b-story" class="btn hot">โหมดเนื้อเรื่อง</button>
       <button id="b-cont" class="btn" hidden>เล่นเนื้อเรื่องต่อ</button>
       <button id="b-vs" class="btn">สู้กับคอมพิวเตอร์</button>
+      <button id="b-net" class="btn">เล่นออนไลน์</button>
       <button id="b-2p" class="btn">สองผู้เล่น</button>
       <button id="b-train" class="btn">ฝึกซ้อม</button>
       <div class="row"><button id="b-help" class="btn sm">วิธีเล่น</button><button id="b-set" class="btn sm">ตั้งค่า</button></div>
@@ -41,6 +42,10 @@
     <div id="keys"><button data-k="E">ทุ่ม</button><button data-k="A">เบา</button><button data-k="B">หนัก</button><button data-k="C">พิเศษ</button><button data-k="D">ไม้ตาย</button></div>
   </section>
 
+  <section class="scr" id="net"><div class="plate"><h2>เล่นออนไลน์</h2><p id="n-msg" role="status"></p>
+    <div id="n-on"><label for="n-name">ชื่อในเกม</label><input id="n-name" type="text" maxlength="12" autocomplete="off" spellcheck="false"><h3>ห้องที่รออยู่</h3><div id="n-list"></div></div>
+    <div class="btns"><button id="n-host" class="btn hot">เปิดห้องรอเพื่อน</button><button id="n-back" class="btn back">กลับ</button></div></div></section>
+
   <section class="scr" id="over"><div class="plate"><h2 id="o-head"></h2><p id="o-text"></p><div id="o-btns"></div></div></section>
 
   <div id="modal" hidden><div class="plate" role="dialog" aria-modal="true" aria-labelledby="m-head"><h2 id="m-head"></h2><div id="m-body"></div></div></div>
@@ -50,6 +55,7 @@
 <script src="js/stages.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/fight.js"></script>
+<script src="js/net.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

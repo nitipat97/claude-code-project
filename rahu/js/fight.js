@@ -9,6 +9,8 @@ class Fighter {
   constructor(ch, side, alt) { this.ch = ch; this.side = side; this.alt = alt; this.wins = 0; this.meter = 0; this.max = 1000 * ch.hp; this.hurt = 172 * ch.sc / 1.05; this.start(); }
   start() { Object.assign(this, { x: WORLD / 2 + this.side * 190, y: 0, vx: 0, vy: 0, face: -this.side, hp: this.max, lag: this.max, st: 'idle', f: 0, mv: null, stun: 0, inv: 0, combo: 0, comboDmg: 0, jug: 0, buf: {}, hist: [], hold: { x: 0, y: 0 }, ice: 0, flash: 0, trailC: 0, wob: Math.random() * 99, jumps: 0, chain: 0, tap: 0, tapD: 0, lastHurt: 0, grabbed: null, saved: 0 }); this.cur = Object.assign({}, this.stance()); }
   stance() { return Object.assign({}, BASE, STANCE[this.ch.id]); }
+  save() { const s = Object.assign({}, this); s.buf = Object.assign({}, this.buf); s.hist = this.hist.slice(); s.cur = Object.assign({}, this.cur); for (const k of ['call', 'cmb']) if (s[k]) s[k] = Object.assign({}, s[k]); return s; }
+  load(s) { for (const k of Object.keys(this)) if (!(k in s)) delete this[k]; Object.assign(this, s); }
   get free() { return this.st === 'idle' || this.st === 'walk' || this.st === 'crouch'; }
   get air() { return this.y < 0; }
   set(st) { this.st = st; this.f = 0; if (st !== 'atk') this.mv = null; }
@@ -93,11 +95,15 @@ class Fighter {
 
 const hitBox = (a, b) => a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
 
+// ค่าที่ไม่เกี่ยวกับผลการต่อสู้ ไม่ต้องย้อนตอนเล่นออนไลน์
+const KEEP = new Set(['o', 'F', 'parts', 'ctrl', 'stage', 'W', 'link']);
 class Fight {
   constructor(o) { // o: p1, p2, alt2, stage, ctrl:[f,f], rounds, time, mode, done
     Object.assign(this, { o, t: 0, ents: [], parts: [], pops: [], round: 1, shake: 0, stop: 0, freeze: 0, cam: WORLD / 2, uid: 1, slow: 0, banner: null, W: 960 }); this.F = [new Fighter(o.p1, -1, 0), new Fighter(o.p2, 1, o.alt2)]; this.F.forEach(f => { f.g = this; }); if (o.boost) this.F[0].boost = o.boost; this.begin();
   }
   foe(f) { return this.F[f === this.F[0] ? 1 : 0]; }
+  save() { const s = {}; for (const k of Object.keys(this)) if (!KEEP.has(k)) s[k] = this[k]; s.F = this.F.map(f => f.save()); s.ents = this.ents.map(e => Object.assign({}, e)); s.pops = this.pops.map(p => Object.assign({}, p)); s.banner = this.banner && Object.assign({}, this.banner); return s; }
+  load(s) { for (const k of Object.keys(this)) if (!KEEP.has(k) && !(k in s)) delete this[k]; for (const k in s) if (k !== 'F') this[k] = s[k]; this.F.forEach((f, i) => f.load(s.F[i])); }
   begin() { this.F.forEach(f => { f.start(); f.f = 0; }); this.ents = []; this.time = this.o.time * 60; this.phase = 'intro'; this.pt = 0; this.assist = 0; this.perfect = 1; this.say(this.o.mode === 'train' ? 'ฝึกซ้อม' : this.F[0].wins + this.F[1].wins === 2 ? 'ยกตัดสิน' : 'ยก ' + this.round, 58); this.cam = WORLD / 2; }
   say(s, life, col = '#fff4d6', sz = 92) { this.banner = { s, life, max: life, col, sz }; }
   callout(f, s) { f.call = { s, t: 56 }; }
@@ -162,7 +168,7 @@ class Fight {
     if (this.slow > 0) { this.slow--; if (this.slow % 3) return; }
     this.pt++; this.phases(); a.step(); b.step(); // ผลักตัวไม่ให้ซ้อนกัน
     const min = 50 * (a.ch.sc + b.ch.sc) / 2; if (Math.abs(a.y - b.y) < 110 && !['down', 'fly'].includes(a.st) && !['down', 'fly'].includes(b.st) && !(a.mv && a.mv.fade && a.f < a.mv.su)) { const dx = b.x - a.x, o = min - Math.abs(dx); if (o > 0 && a.st !== 'toss' && b.st !== 'toss') { const s = Math.sign(dx) || 1; a.x = clamp(a.x - s * o / 2, 34, WORLD - 34); b.x = clamp(b.x + s * o / 2, 34, WORLD - 34); } }
-    const lim = this.W - 90, dx = b.x - a.x; if (Math.abs(dx) > lim) { const o = (Math.abs(dx) - lim) / 2, s = Math.sign(dx); a.x += s * o; b.x -= s * o; }
+    const lim = this.o.lim || this.W - 90, dx = b.x - a.x; if (Math.abs(dx) > lim) { const o = (Math.abs(dx) - lim) / 2, s = Math.sign(dx); a.x += s * o; b.x -= s * o; }
     this.melee(a, b); this.melee(b, a); this.stepEnts(); this.cam = lerp(this.cam, (a.x + b.x) / 2, .14);
   }
   stepParts() { for (const p of this.parts) { p.x += p.vx; p.y += p.vy; if (p.k === 'line') { p.vx *= .88; p.vy = p.vy * .88 + .2; } p.life--; } if (this.parts.length > 260) this.parts.splice(0, this.parts.length - 260); this.parts = this.parts.filter(p => p.life > 0); }
@@ -196,12 +202,13 @@ class Fight {
     const [a, b] = this.F, cx = W / 2, bw = cx - 66, tr = this.o.mode === 'train'; c.save(); for (const [f, s] of [[a, -1], [b, 1]]) {
       const pl = (u0, u1, y, h) => { const X = u => cx + s * (46 + u * bw), sk = 9 * s; c.beginPath(); c.moveTo(X(u0) - sk, y); c.lineTo(X(u1) - sk, y); c.lineTo(X(u1) + sk, y + h); c.lineTo(X(u0) + sk, y + h); c.closePath(); }; const hp = f.hp / f.max, lg = f.lag / f.max;
       pl(0, .97, 22, 30); c.lineWidth = 9; c.strokeStyle = INK; c.lineJoin = 'round'; c.stroke(); c.fillStyle = '#4a1424'; c.fill(); if (lg > .001) { pl(0, lg * .97, 22, 30); c.fillStyle = '#fff4d6'; c.fill(); } if (hp > .001) { pl(0, hp * .97, 22, 30); c.fillStyle = hp > .28 ? '#ffb81f' : this.t % 14 < 7 ? '#ff4a2e' : '#ffb81f'; c.fill(); pl(0, hp * .97, 22, 9); c.fillStyle = 'rgba(255,255,255,.38)'; c.fill(); }
-      const ex = s < 0 ? 22 : W - 22, al = s < 0 ? 'left' : 'right'; label(c, f.ch.name, ex, 86, 32, '#fff4d6', al); const nw = c.measureText(f.ch.name).width; if (!tr) for (let i = 0; i < this.o.rounds; i++) { const px = cx + s * (72 + i * 30); c.beginPath(); c.arc(px, 74, 10, 0, 7); c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); c.fillStyle = i < f.wins ? '#ffcf3f' : '#4a1424'; c.fill(); }
+      const ex = s < 0 ? 22 : W - 22, al = s < 0 ? 'left' : 'right'; label(c, f.ch.name, ex, 86, 32, '#fff4d6', al); if (this.o.names) label(c, this.o.names[s < 0 ? 0 : 1], ex, 115, 23, '#ffcf3f', al); if (!tr) for (let i = 0; i < this.o.rounds; i++) { const px = cx + s * (72 + i * 30); c.beginPath(); c.arc(px, 74, 10, 0, 7); c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); c.fillStyle = i < f.wins ? '#ffcf3f' : '#4a1424'; c.fill(); }
       const mw = Math.min(300, W * .32), full = f.meter >= 100, mx = s < 0 ? 22 : W - 22 - mw; c.beginPath(); c.moveTo(mx + 6, 502); c.lineTo(mx + mw + 6, 502); c.lineTo(mx + mw - 6, 524); c.lineTo(mx - 6, 524); c.closePath(); c.lineWidth = 8; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#4a1424'; c.fill(); c.save(); c.clip(); const q = mw * f.meter / 100 + 8; c.fillStyle = full ? (this.t % 10 < 5 ? '#fff4d6' : '#ff6a3a') : '#1fb3a0'; c.fillRect(s < 0 ? mx - 8 : mx + mw + 8 - q, 500, q, 26); c.restore(); if (full) label(c, 'ไม้ตายพร้อม', s < 0 ? mx + mw / 2 : mx + mw / 2, 522, 24, this.t % 10 < 5 ? '#d8321f' : '#fff4d6', 'center', this.t % 10 < 5 ? '#fff4d6' : INK);
-      if (f.cmb) { const k = Math.min(1, f.cmb.t / 12), y = 190, z = f.cmb.t > 74 ? 1.25 : 1; c.globalAlpha = k; label(c, f.cmb.n + ' ฮิต', ex, y, 58 * z, '#ffcf3f', al); label(c, 'แรงรวม ' + f.cmb.d, ex, y + 36, 26, '#fff4d6', al); c.globalAlpha = 1; } if (f.call) { c.globalAlpha = Math.min(1, f.call.t / 10); label(c, f.call.s, ex, 122, 27, '#ffe2a0', al); c.globalAlpha = 1; }
+      if (f.cmb) { const k = Math.min(1, f.cmb.t / 12), y = this.o.names ? 212 : 190, z = f.cmb.t > 74 ? 1.25 : 1; c.globalAlpha = k; label(c, f.cmb.n + ' ฮิต', ex, y, 58 * z, '#ffcf3f', al); label(c, 'แรงรวม ' + f.cmb.d, ex, y + 36, 26, '#fff4d6', al); c.globalAlpha = 1; } if (f.call) { c.globalAlpha = Math.min(1, f.call.t / 10); label(c, f.call.s, ex, this.o.names ? 146 : 122, 27, '#ffe2a0', al); c.globalAlpha = 1; }
     }
     // นาฬิกา = ตะวันที่ค่อย ๆ ถูกบัง
     const u = tr ? 1 : clamp(this.time / (this.o.time * 60), 0, 1), r = 38; c.save(); c.translate(cx, 44); c.beginPath(); c.arc(0, 0, r + 5, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(0, 0, r, 0, 7); c.fillStyle = u < .17 && this.t % 20 < 10 ? '#ff4a2e' : '#ffcf3f'; c.fill(); c.clip(); c.fillStyle = '#7a1526'; c.beginPath(); c.arc(-r * 2.05 * u, 0, r * 1.02, 0, 7); c.fill(); c.restore(); label(c, tr ? '∞' : Math.ceil(this.time / 60), cx, 58, 40, '#fff', 'center'); c.restore();
+    if (this.link) label(c, this.link.wait > 24 ? 'รอสัญญาณจากเพื่อน' : 'สัญญาณ ' + Math.round(this.link.rtt) + ' ms', cx, 520, 20, this.link.wait > 24 ? '#ffcf3f' : '#fff4d6');
     if (this.banner) { const n = this.banner, t = n.max - n.life, k = Math.min(1, t / 6), z = 1 + (1 - k) * 1.4; c.save(); c.globalAlpha = Math.min(1, k + .2, n.life / 10); c.translate(cx, 262); c.scale(z, z); let sz = n.sz; c.font = `italic 900 ${sz}px Kanit, sans-serif`; const mw = c.measureText(n.s).width; if (mw > W - 60) sz *= (W - 60) / mw; label(c, n.s, 0, 0, sz, n.col); c.restore(); }
   }
 }

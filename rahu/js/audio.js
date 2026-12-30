@@ -50,6 +50,6 @@ const Snd = (() => {
     super: t => { tone(180, t, .7, .3, 'sawtooth', fx, 900); for (let i = 0; i < 6; i++) ranat(deg(5 + i, 69, PENT), t + i * .05, .3, fx); tone(1560, t + .3, 1.2, .1, 'sine', fx); }, ko: t => { X.hitH(t); X.bell(t + .02); tone(70, t, 1.1, .9, 'sine', fx, 26); }, throw: t => { X.hitH(t); X.land(t + .02); },
     tick: t => ranat(deg(7, 62, PENT), t, .16, fx), ok: t => { ranat(deg(7, 62, PENT), t, .26, fx); ranat(deg(9, 62, PENT), t + .06, .26, fx); }, no: t => ranat(deg(2, 62, PENT), t, .2, fx), gong: t => X.bell(t), type: t => noise(t, .015, .1, 2400, 2, fx), win: t => [5, 7, 8, 10, 12].forEach((n, i) => ranat(deg(n, 62, PENT), t + i * .11, .34, fx)),
   };
-  S.fx = n => { if (X[n]) go(X[n])(); };
+  S.fx = n => { if (X[n] && (!S.tap || S.tap(n))) go(X[n])(); };
   return S;
 })();
