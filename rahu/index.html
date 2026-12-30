@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ราหูกลืนตะวัน</title>
+<meta name="claude:search" content="เกมต่อสู้ 2 มิติตัวต่อตัวภาษาไทย เลือกฮีโร่ชาวพระนคร 6 คน เช่น กุ๊กตลาดโต้รุ่ง นางรำร้อยมาลัย และนายหนังตะลุง สู้กันเป็นยก มีคอมโบ ท่าพิเศษ ไม้ตาย และโหมดเนื้อเรื่องที่จบด้วยการสู้กาฬราหูผู้กลืนดวงตะวัน เล่นคนเดียว สองคนบนคีย์บอร์ดเดียว จอย หรือจอสัมผัส แนวไฟติงเกมตู้อาร์เคด ภาพการ์ตูนเส้นหนาสีแดงส้ม">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Kanit:ital,wght@0,600;0,800;1,800;1,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" data-scr="title">
+  <canvas id="cv" role="img" aria-label="ภาพเกมราหูกลืนตะวัน"></canvas>
+
+  <section class="scr" id="title">
+    <header><h1>ราหู<br>กลืนตะวัน</h1><p>หกฮีโร่ หนึ่งเช้าที่หายไป</p></header>
+    <nav>
+      <button id="b-story" class="btn hot">โหมดเนื้อเรื่อง</button>
+      <button id="b-cont" class="btn" hidden>เล่นเนื้อเรื่องต่อ</button>
+      <button id="b-vs" class="btn">สู้กับคอมพิวเตอร์</button>
+      <button id="b-2p" class="btn">สองผู้เล่น</button>
+      <button id="b-train" class="btn">ฝึกซ้อม</button>
+      <div class="row"><button id="b-help" class="btn sm">วิธีเล่น</button><button id="b-set" class="btn sm">ตั้งค่า</button></div>
+    </nav>
+  </section>
+
+  <section class="scr" id="select">
+    <header><button class="btn sm back" id="s-back">กลับ</button><h2 id="s-head">เลือกนักสู้</h2></header>
+    <div id="info"><h3 id="i-name"></h3><p id="i-role"></p><p id="i-bio"></p><dl id="i-stat"></dl><ul id="i-moves"></ul></div>
+    <div id="tiles"></div>
+  </section>
+
+  <section class="scr" id="stages"><header><button class="btn sm back" id="g-back">กลับ</button><h2>เลือกสนาม</h2></header><div id="stlist"></div></section>
+
+  <section class="scr" id="talk"><button class="btn sm" id="t-skip">ข้าม</button><div id="say" role="button" tabindex="0"><b id="t-who"></b><p id="t-text" aria-live="polite"></p><i aria-hidden="true"></i></div></section>
+
+  <section class="scr" id="fight">
+    <button id="f-pause" aria-label="หยุดเกม"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <div id="pad"><i></i></div>
+    <div id="keys"><button data-k="E">ทุ่ม</button><button data-k="A">เบา</button><button data-k="B">หนัก</button><button data-k="C">พิเศษ</button><button data-k="D">ไม้ตาย</button></div>
+  </section>
+
+  <section class="scr" id="over"><div class="plate"><h2 id="o-head"></h2><p id="o-text"></p><div id="o-btns"></div></div></section>
+
+  <div id="modal" hidden><div class="plate" role="dialog" aria-modal="true" aria-labelledby="m-head"><h2 id="m-head"></h2><div id="m-body"></div></div></div>
+</div>
+<script src="js/roster.js"></script>
+<script src="js/art.js"></script>
+<script src="js/stages.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/fight.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
