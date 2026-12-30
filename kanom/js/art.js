@@ -9,7 +9,6 @@
   const canvas = (w, h) => { const k = document.createElement('canvas'); k.width = Math.max(1, Math.ceil(w)); k.height = Math.max(1, Math.ceil(h)); return k; };
   const seeded = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9E3779B9 | 0, (s >>> 0) / 4294967296);
 
-  const NAMES = ['', 'ขนมชั้น', 'วุ้นอัญชัน', 'ทองหยิบ', 'ตะโก้', 'ถ้วยฟู', 'หม้อแกง', 'ลูกชุบ'];
   const CRUMB = ['', ['#5fd07a', '#c9f0bd'], ['#7d86ff', '#e9e6ff'], ['#ffc93c', '#e88a0c'], ['#fffaf0', '#ffc928'], ['#ff8fb2', '#ffd9e5'], ['#b8682a', '#f6c765'], ['#9a45b8', '#6fc65f']];
 
   const flower = (c, x, y, r, petal, mid, n = 5, rot = 0) => {
@@ -231,7 +230,6 @@
     },
   };
   const WHO_BG = { elephant: '#ffd45e', dog: '#6fd0c4', monkey: '#ffb3c4', chicken: '#8fc7f2', buffalo: '#ffc58a' };
-  const WHO_NAME = { elephant: 'พี่ช้าง', dog: 'เจ้าตูบ', monkey: 'ลิงจ๋อ', chicken: 'แม่ไก่', buffalo: 'ลุงควาย' };
   function customer(cv, kind, joy) {
     const px = cv.clientWidth * Math.min(3, devicePixelRatio || 1) || 160; cv.width = cv.height = px; const c = cv.getContext('2d'); c.scale(px / 100, px / 100);
     ell(c, 50, 50, 50, 50); c.fillStyle = WHO_BG[kind]; c.fill(); c.clip(); c.fillStyle = 'rgba(255,255,255,.35)'; ell(c, 50, 108, 46, 30); c.fill(); c.translate(6, 7); c.scale(.88, .88); ANIMAL[kind](c, joy);
@@ -269,5 +267,5 @@
     const v = c.createRadialGradient(W / 2, H * .48, Math.min(W, H) * .3, W / 2, H * .5, Math.max(W, H) * .78); v.addColorStop(0, dark ? 'rgba(255,196,110,.13)' : 'rgba(255,240,190,.17)'); v.addColorStop(1, dark ? 'rgba(5,8,25,.5)' : 'rgba(90,0,50,.16)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
   }
 
-  root.Art = { NAMES, CRUMB, WHO_NAME, sweetSprites, tray, plate, cat, paw, arm, customer, scene, canvas };
+  root.Art = { CRUMB, sweetSprites, tray, plate, cat, paw, arm, customer, scene, canvas };
 })(self);

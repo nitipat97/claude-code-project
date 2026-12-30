@@ -1,5 +1,6 @@
 :root{color-scheme:light dark;--wall:light-dark(#24a097,#0c4248);--paper:light-dark(#fffdf6,#f3ecdc);--ink:#173a63;--soft:#4d6580;--rim:#2457b0;--deep:#143f8c;--red:#d62f55;--gold:#ffc533;--display:Pattaya,"Leelawadee UI",Thonburi,sans-serif;--claude-color:#fffdf6;--claude-background:transparent}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+html:lang(en){--k:.88}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--wall);color:var(--ink);font:600 16px/1.45 Mali,"Leelawadee UI",Thonburi,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -27,7 +28,7 @@ h1{font:400 clamp(54px,min(17vw,11vh),96px)/1.12 var(--display);margin:0;white-s
 .gold:active{box-shadow:inset 0 0 0 3px #fff3bd,0 1px 0 #b56a00}
 #menu .gold{grid-column:1/-1;min-height:74px}#menu .gold b{font-size:34px;line-height:1.15}
 .gold span{color:#74400a}
-#tools{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:14px;color:#fffdf6;min-height:44px}
+#tools{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:4px 8px;flex-wrap:wrap;color:#fffdf6;min-height:44px}
 .link{background:none;text-decoration:underline;text-underline-offset:4px;min-height:44px;padding:0 10px}
 
 #hud{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:8px;align-items:center;width:min(100%,560px);margin:0 auto;padding-top:4px}
@@ -83,6 +84,7 @@ dialog p{margin:4px 0 12px}
 .opt input::after{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .15s}
 .opt input:checked{background:#1c8a4b}.opt input:checked::after{left:25px}
 .opt input:focus-visible{outline:3px solid var(--rim);outline-offset:2px}
+.langs{display:flex;gap:6px}.langs button{min-height:40px;padding:0 14px;border-radius:14px;background:#dfe6e8;color:var(--ink)}.langs button[aria-pressed=true]{background:var(--rim);color:#fff}
 .how{text-align:left;padding:0;margin:14px 0 0;list-style:none;display:grid;gap:9px;font-size:15.5px;font-weight:500}
 .how b{color:var(--red)}
 dialog .link{color:var(--rim)}
@@ -92,7 +94,7 @@ dialog .link{color:var(--rim)}
   #app{padding:44px 24px 20px}
   #app[data-screen=home]{grid-template:auto minmax(0,1fr)/minmax(320px,430px) minmax(0,1fr);max-width:1180px;margin:0 auto;column-gap:24px}
   #title{grid-area:1/1;padding-top:0}#menu{grid-area:2/1;align-self:center;gap:16px;width:100%}#app[data-screen=home] #slot{grid-area:1/2/3/3}#menu .btn{min-height:76px}#menu .gold{min-height:100px}#menu .gold b{font-size:44px}
-  h1{font-size:clamp(56px,min(7.2vw,12.5vh),92px)}
+  h1{font-size:calc(clamp(56px,min(7.2vw,12.5vh),92px)*var(--k,1))}
   #app[data-screen=game]{grid-template:minmax(0,1fr)/clamp(190px,21vw,250px) minmax(0,1fr);max-width:1240px;margin:0 auto;column-gap:12px}
   #hud{grid-template-columns:1fr 1fr;align-self:center;justify-items:center;gap:18px 0}
   #sign{grid-area:1/1/2/3;width:100%;flex-direction:column;padding:20px 14px 22px;border-radius:28px;gap:12px}
@@ -101,5 +103,5 @@ dialog .link{color:var(--rim)}
   #goals{flex:none;gap:14px}#goals canvas{width:46px;height:46px}#goals li{font-size:20px}
 }
 @media(max-height:560px) and (min-aspect-ratio:1/1){#app{padding:26px 14px 6px}#app[data-screen=home]{column-gap:14px}h1{font-size:40px}#title p{font-size:13px}#menu{padding-top:4px;gap:8px}#menu .btn,#menu .gold{min-height:50px;padding:3px 10px 7px}#menu .gold b{font-size:25px}#tools{min-height:34px}#who{width:60px;height:60px}#sign{padding:10px;gap:4px}#s-num,#l-num{font-size:32px}}
-@media(max-width:360px){#goals{gap:4px 6px}#sign{padding-inline:10px;gap:6px}#who{width:40px;height:40px}}
+@media(max-width:360px){#goals{gap:4px 6px}#sign{padding-inline:10px;gap:6px}#who{width:40px;height:40px}#goals canvas{width:28px;height:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

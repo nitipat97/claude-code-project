@@ -8,11 +8,13 @@
   const fmt = n => Math.round(n).toLocaleString('en-US'), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => 1 - Math.pow(1 - t, 3);
 
   // ---------- ข้อมูลผู้เล่น ----------
-  const P = { best: 0, bestCombo: 0, stars: {}, daily: {}, set: { sfx: true, music: true, hint: true }, save: {}, seen: false };
+  const P = { best: 0, bestCombo: 0, stars: {}, daily: {}, set: { sfx: true, music: true, hint: true }, save: {}, seen: false, lang: '' };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in P) if (typeof o[k] === typeof P[k]) P[k] = typeof P[k] === 'object' ? Object.assign(P[k], o[k]) : o[k]; } catch (e) { /* ไม่มีที่เก็บก็เล่นได้ */ }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* เล่นต่อได้ */ } };
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-  const thaiDate = long => new Date().toLocaleDateString('th-TH', { day: 'numeric', month: long ? 'long' : 'short', year: long ? 'numeric' : undefined });
+  // ภาษา: ใช้ที่ผู้เล่นเลือกไว้ก่อน ไม่งั้นดูจากภาษาของเครื่อง
+  let lang = I18N[P.lang] ? P.lang : /^th\b/i.test(navigator.language || '') ? 'th' : 'en';
+  const T = (k, ...a) => { const v = I18N[lang][k]; return typeof v === 'function' ? v(...a) : v; }, dayName = long => T('date', new Date(), long);
 
   let S = null, G = null, spr = [], trayI, plateI, now = 0, last = 0, busy = false;
   let drag = null, kb = null, aim = null, bite = null, demo = null, idleAt = 0, hint = null, shake = 0, endAt = 0, timers = [];
@@ -53,9 +55,9 @@
       sign.dataset.mode = S.mode; const o = S.mode === 'order'; $('#who').hidden = $('#goals').hidden = !o; $('#left').hidden = S.left == null; shown = S.score;
       if (o) { $('#goals').innerHTML = S.goals.map(([t]) => `<li><canvas data-t="${t}"></canvas><span></span></li>`).join(''); Art.customer($('#who'), LEVELS[S.lvl - 1].who, false); icons(); }
     }
-    $('#s-sub').textContent = S.mode === 'daily' ? `ถาดวันที่ ${thaiDate()}` : `สูงสุด ${fmt(Math.max(P.best, S.score))}`;
+    $('#s-sub').textContent = S.mode === 'daily' ? T('dailyDay', dayName()) : T('best', fmt(Math.max(P.best, S.score)));
     if (S.left != null) { $('#l-num').textContent = S.left; $('#left').classList.toggle('low', S.left <= 4 && !S.over); }
-    if (S.mode === 'order') [...$('#goals').children].forEach((li, i) => { const n = Math.max(0, S.goals[i][1]), sp = li.lastChild, v = n ? String(n) : 'ครบ'; if (sp.textContent !== v) { if (sp.textContent) { li.classList.remove('hit'); void li.offsetWidth; li.classList.add('hit'); } sp.textContent = v; } li.classList.toggle('ok', !n); });
+    if (S.mode === 'order') [...$('#goals').children].forEach((li, i) => { const n = Math.max(0, S.goals[i][1]), sp = li.lastChild, v = n ? String(n) : T('done'); if (sp.textContent !== v) { if (sp.textContent) { li.classList.remove('hit'); void li.offsetWidth; li.classList.add('hit'); } sp.textContent = v; } li.classList.toggle('ok', !n); });
   }
 
   // ---------- เริ่มเกม / แจกขนม ----------
@@ -89,11 +91,16 @@
     if (S && S.mode !== 'demo') save();
     timers.forEach(clearTimeout); timers = []; pops = []; bits = []; floats = []; drag = kb = aim = bite = hint = null; busy = false; endAt = 0; born.fill(-9999); toast();
     S = { mode: 'demo', board: parse(DEMO), pieces: [null, null, null], score: 0, combo: 0, miss: 0, meter: 0, moves: 0, rs: 7, maxCombo: 0, lines: 0 }; demo = { at: now + 1500 };
-    app.dataset.screen = 'home'; const e = saved('endless'), done = Object.keys(P.stars).length, d = P.daily[today()];
-    $('#m-play b').textContent = e && e.moves ? 'เล่นต่อ' : 'เล่นเลย'; $('#t-play').textContent = e && e.moves ? `ค้างไว้ที่ ${fmt(e.score)} คะแนน` : P.best ? `สูงสุด ${fmt(P.best)}` : 'เล่นได้เรื่อย ๆ ไม่จับเวลา';
-    $('#t-order').textContent = done >= 40 ? 'ครบ 40 ด่านแล้ว' : `ด่าน ${nextLevel()} จาก 40`; $('#t-daily').textContent = d ? `วันนี้ ${fmt(d)}` : `${thaiDate()} ใหม่ทุกวัน`;
-    layout();
+    app.dataset.screen = 'home'; labels(); layout();
   }
+  function labels() { // ข้อความบนหน้าเว็บตามภาษาที่เลือก
+    const e = saved('endless'), going = e && e.moves, d = P.daily[today()];
+    document.documentElement.lang = lang; document.title = T('title'); cv.setAttribute('aria-label', T('aCanvas'));
+    document.querySelectorAll('[data-i]').forEach(x => { x.textContent = T(x.dataset.i); }); document.querySelectorAll('[data-ia]').forEach(x => x.setAttribute('aria-label', T(x.dataset.ia)));
+    $('#b-lang').lang = lang === 'th' ? 'en' : 'th'; $('#m-play b').textContent = T(going ? 'resume' : 'play'); $('#t-play').textContent = going ? T('resumeSub', fmt(e.score)) : P.best ? T('best', fmt(P.best)) : T('playSub');
+    $('#t-order').textContent = Object.keys(P.stars).length >= 40 ? T('allDone') : T('levelOf', nextLevel()); $('#t-daily').textContent = d ? T('dailyBest', fmt(d)) : T('dailySub', dayName());
+  }
+  function setLang(v) { lang = P.lang = v; persist(); labels(); hud(true); layout(); }
   const nextLevel = () => { for (let n = 1; n <= 40; n++) if (!P.stars[n]) return n; return 40; };
 
   // ---------- วางขนม ----------
@@ -107,13 +114,13 @@
       const wasReady = S.meter >= FULL; S.meter = Math.min(FULL, S.meter + n);
       popCells(res.cleared, mx, my); res.unwrapped.forEach(i => { const [x, y] = cell(i); born[i] = now + 60; crumbs(x, y, ['#6fbf52', '#2d7733', '#b6e08a'], 7); });
       mood('happy', 1100); if (n > 1 && !calm.matches) shake = Math.min(9, 2 + n * 1.6);
-      say(`+${fmt(got)}`, mx, my, .82, '#fff'); if (n > 1) say(['', '', 'อร่อย!', 'หวานเจี๊ยบ!', 'ฟินสุด ๆ!', 'เทพขนมไทย!'][Math.min(n, 5)], G.cx, G.by + 2.8 * G.u, 1.35, '#ffd84a', 160);
-      else if (S.combo > 2) say(`คอมโบ ×${S.combo}`, G.cx, G.by + 2.8 * G.u, 1.05, '#ffd84a', 160);
+      say(`+${fmt(got)}`, mx, my, .82, '#fff'); if (n > 1) say(T('praise')[Math.min(n, 5)], G.cx, G.by + 2.8 * G.u, 1.35, '#ffd84a', 160);
+      else if (S.combo > 2) say(T('combo', S.combo), G.cx, G.by + 2.8 * G.u, 1.05, '#ffd84a', 160);
       if (real) { Sound.clear(n, S.combo); buzz(n > 1 ? [20, 30, 40] : 25); if (res.unwrapped.length) Sound.leaf(); if (!wasReady && S.meter >= FULL) later(() => { Sound.meow(true); mood('ready', 600); }, 500); }
-      if (res.perfect) { pts += 500; say('ถาดเกลี้ยง! +500', G.cx, G.by + 4.6 * G.u, 1.3, '#fff', 420); confetti(70); if (real) Sound.perfect(); }
+      if (res.perfect) { pts += 500; say(T('clean'), G.cx, G.by + 4.6 * G.u, 1.3, '#fff', 420); confetti(70); if (real) Sound.perfect(); }
     } else if (S.combo && ++S.miss >= 3) { S.combo = 0; S.miss = 0; }
     S.score += pts; count(res.cleared); if (!real) return;
-    $('#live').textContent = n ? `เคลียร์ ${n} แถว ได้ ${pts} คะแนน รวม ${S.score}` : `วางแล้ว รวม ${S.score}`;
+    $('#live').textContent = n ? T('liveClear', n, pts, S.score) : T('livePlace', S.score);
     if (S.pieces.every(x => !x) && !won() && S.left !== 0) refill(); hint = null; idleAt = now; check(); save();
   }
   const won = () => S.goals && S.goals.every(x => x[1] <= 0);
@@ -149,13 +156,13 @@
   }
 
   // ---------- เหมียวช่วยกิน 3x3 ----------
-  function aimOn(forced) { if (S.over || bite) return; const b = C.bestBite(S.board); aim = { r: b.r, c: b.c, forced }; kb = drag = hint = null; toast(forced ? 'ไม่มีที่วางแล้ว! แตะมุมที่จะให้เหมียวกิน' : 'แตะมุมที่จะให้เหมียวกิน 3×3 ช่อง', !forced); }
+  function aimOn(forced) { if (S.over || bite) return; const b = C.bestBite(S.board); aim = { r: b.r, c: b.c, forced }; kb = drag = hint = null; toast(T(forced ? 'aimForced' : 'aim'), !forced); }
   function aimOff() { aim = null; toast(); idleAt = now; }
   function aimAt(x, y) { aim.c = clamp(Math.round((x - G.bx) / G.u - 1.5), 0, 5); aim.r = clamp(Math.round((y - G.by) / G.u - 1.5), 0, 5); }
   function doBite() { const { r, c } = aim; aim = null; toast(); if (!S.board.some((v, i) => v && (i >> 3) >= r && (i >> 3) < r + 3 && i % 8 >= c && i % 8 < c + 3)) { idleAt = now; if (stuck()) aimOn(true); return; } bite = { r, c, t0: now, ate: false }; busy = true; S.meter = 0; Sound.meow(true); }
   function eat() {
     const list = []; for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) { const i = (bite.r + y) * 8 + bite.c + x; if (S.board[i]) { list.push({ i, t: S.board[i] & 7 }); S.board[i] = 0; } }
-    bite.ate = true; S.score += list.length * 10; popCells(list, G.bx + (bite.c + 1.5) * G.u, G.by + (bite.r + 1.5) * G.u, true); count(list); mood('eat', 1300); Sound.munch(); buzz([15, 40, 15, 40, 15]); say('ง่ำ ๆ!', G.cx, G.by + .3 * G.u, 1, '#fff', 260);
+    bite.ate = true; S.score += list.length * 10; popCells(list, G.bx + (bite.c + 1.5) * G.u, G.by + (bite.r + 1.5) * G.u, true); count(list); mood('eat', 1300); Sound.munch(); buzz([15, 40, 15, 40, 15]); say(T('munch'), G.cx, G.by + .3 * G.u, 1, '#fff', 260);
   }
   let toastOn = false;
   function toast(msg, cancel) { const e = $('#toast'); toastOn = !!msg; e.hidden = !msg; if (msg) { e.firstChild.textContent = msg; $('#t-x').hidden = !cancel; } }
@@ -227,8 +234,8 @@
     if (m === 'sleep') text('z Z', G.cx + 1.25 * u, G.ty - (1.7 + Math.sin(t * 1.5) * .12) * u, u * .42, '#fff', 'rgba(0,70,75,.6)');
     if (!G.home) { // ป้ายข้างแมว: คอมโบ และความหิว
       const w = 2.95 * u, h = 1.02 * u, y = G.ty - 1.32 * u, lx = G.tx + .1 * u, rx = G.tx + 8.9 * u - w;
-      if (S.combo > 0) { pill(lx, y, w, h, '#ee4a6d', '#fff6e6'); text(`คอมโบ ×${S.combo}`, lx + w / 2, y + h * .4, u * .5, '#fff', null, 'Pattaya'); for (let i = 0; i < 3; i++) { g.fillStyle = i < 3 - S.miss ? '#ffd84a' : 'rgba(90,0,30,.35)'; g.beginPath(); g.arc(lx + w / 2 + (i - 1) * u * .32, y + h * .78, u * .085, 0, 7); g.fill(); } }
-      pill(rx, y, w, h, ready ? '#ffc533' : '#fffdf6', ready ? '#fff6d0' : '#2457b0'); text(ready ? 'แตะเหมียวเลย!' : 'เหมียวหิว', rx + w / 2, y + h * .36, u * (ready ? .33 : .37), ready ? '#5a2500' : '#173a63');
+      if (S.combo > 0) { pill(lx, y, w, h, '#ee4a6d', '#fff6e6'); text(T('combo', S.combo), lx + w / 2, y + h * .4, u * .5, '#fff', null, 'Pattaya'); for (let i = 0; i < 3; i++) { g.fillStyle = i < 3 - S.miss ? '#ffd84a' : 'rgba(90,0,30,.35)'; g.beginPath(); g.arc(lx + w / 2 + (i - 1) * u * .32, y + h * .78, u * .085, 0, 7); g.fill(); } }
+      pill(rx, y, w, h, ready ? '#ffc533' : '#fffdf6', ready ? '#fff6d0' : '#2457b0'); text(T(ready ? 'catReady' : 'catHungry'), rx + w / 2, y + h * .36, u * (ready ? .33 : .37), ready ? '#5a2500' : '#173a63');
       g.fillStyle = ready ? 'rgba(140,70,0,.3)' : '#cfdbe0'; box(rx + w * .1, y + h * .62, w * .8, h * .2, h * .1); g.fill(); if (S.meter) { g.fillStyle = ready ? '#ee4a6d' : '#f59d14'; box(rx + w * .1, y + h * .62, w * .8 * Math.max(.12, S.meter / FULL), h * .2, h * .1); g.fill(); }
     }
     // ถาดและขนม
@@ -279,39 +286,39 @@
   const btn = (a, label, gold, sub) => `<button class="btn${gold ? ' gold' : ''}" data-a="${a}"><b>${label}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
   function mapDlg() {
     const nx = nextLevel(), sum = Object.values(P.stars).reduce((a, b) => a + b, 0), three = n => `<svg viewBox="0 0 72 24">${[0, 1, 2].map(i => `<g transform="translate(${i * 24})" fill="${i < n ? '#f5a81c' : '#cdd7dc'}">${STAR}</g>`).join('')}</svg>`;
-    open(`<h2 id="d-h">ออเดอร์ลูกค้า</h2><p>เก็บขนมให้ครบก่อนชิ้นหมด<br>ได้แล้ว ${sum} จาก 120 ดาว</p><div class="map">${LEVELS.map(({ n }) => `<button data-a="go" data-n="${n}" aria-label="ด่าน ${n} ${P.stars[n] ? P.stars[n] + ' ดาว' : ''}" class="${n === nx ? 'now' : ''}" ${P.stars[n] || n === nx ? '' : 'disabled'}>${n}${P.stars[n] ? three(P.stars[n]) : ''}</button>`).join('')}</div><div class="acts">${btn('x', 'ปิด')}</div>`, { x: close, go: b => introDlg(+b.dataset.n) }, close);
+    open(`<h2 id="d-h">${T('orders')}</h2><p>${T('mapText', sum)}</p><div class="map">${LEVELS.map(({ n }) => `<button data-a="go" data-n="${n}" aria-label="${T('level', n)} ${P.stars[n] ? T('stars', P.stars[n]) : ''}" class="${n === nx ? 'now' : ''}" ${P.stars[n] || n === nx ? '' : 'disabled'}>${n}${P.stars[n] ? three(P.stars[n]) : ''}</button>`).join('')}</div><div class="acts">${btn('x', T('close'))}</div>`, { x: close, go: b => introDlg(+b.dataset.n) }, close);
     const b = dlg.querySelector('.now'); if (b && nx > 15) b.scrollIntoView({ block: 'center' });
   }
-  const need = L => `<div class="need">${L.goals.map(([t, n]) => `<div class="goal"><canvas data-t="${t}"></canvas><b>${n}</b>${Art.NAMES[t]}</div>`).join('')}</div>`;
+  const need = L => `<div class="need">${L.goals.map(([t, n]) => `<div class="goal"><canvas data-t="${t}"></canvas><b>${n}</b>${T('sweets')[t]}</div>`).join('')}</div>`;
   function introDlg(n) {
     const L = LEVELS[n - 1], s = saved('order'), go = s && s.lvl === n && s.moves > 0;
-    open(`<h2 id="d-h">ด่าน ${n}</h2><canvas class="face"></canvas><div class="say">“${L.say}”</div>${need(L)}<p>วางได้ ${L.moves} ชิ้น${L.leaf && n < 13 ? ' ขนมห่อใบตองต้องเคลียร์ 2 ครั้ง ครั้งแรกแกะห่อ' : ''}</p><div class="acts">${btn('go', go ? 'เล่นต่อ' : 'รับออเดอร์', 1)}${btn('x', 'ดูด่านทั้งหมด')}</div>`, { go: () => { close(); go ? start('order') : begin('order', n); }, x: mapDlg }, () => S.mode === 'demo' ? close() : home());
+    open(`<h2 id="d-h">${T('level', n)}</h2><canvas class="face"></canvas><div class="say">“${T('say')[L.say]}”</div>${need(L)}<p>${T('pieces', L.moves)}${L.leaf && n < 13 ? ' ' + T('leaf') : ''}</p><div class="acts">${btn('go', T(go ? 'resume' : 'accept'), 1)}${btn('x', T('allLevels'))}</div>`, { go: () => { close(); go ? start('order') : begin('order', n); }, x: mapDlg }, () => S.mode === 'demo' ? close() : home());
     Art.customer(dlg.querySelector('.face'), L.who, false);
   }
   function winDlg(st) {
     const L = LEVELS[S.lvl - 1], end = S.lvl >= 40;
-    open(`<h2 id="d-h">${st === 3 ? 'อร่อยเลิศ!' : 'ส่งครบแล้ว!'}</h2><div class="stars" role="img" aria-label="${st} ดาว">${[0, 1, 2].map(i => `<svg viewBox="0 0 24 24" class="${i < st ? 'on' : ''}" style="animation-delay:${.25 + i * .28}s">${STAR}</svg>`).join('')}</div><canvas class="face"></canvas><div class="say">“${end ? 'ครบทุกออเดอร์แล้ว เก่งที่สุดเลย!' : ['ชื่นใจจริง ๆ ขอบคุณนะ', 'พรุ่งนี้มาซื้ออีกแน่', 'หอมกะทิมากเลย'][S.lvl % 3]}”</div><div class="stats"><div><b>${fmt(S.score)}</b>คะแนน</div><div><b>${S.left}</b>ชิ้นที่เหลือ</div><div><b>×${S.maxCombo}</b>คอมโบ</div></div><div class="acts two">${end ? '' : btn('next', 'ด่านต่อไป', 1)}${btn('again', 'เล่นซ้ำ')}${btn('home', 'หน้าแรก')}</div>`, { next: () => introDlg(L.n + 1), again: () => { close(); begin('order', L.n); }, home }, home);
+    open(`<h2 id="d-h">${T(st === 3 ? 'win3' : 'win')}</h2><div class="stars" role="img" aria-label="${T('stars', st)}">${[0, 1, 2].map(i => `<svg viewBox="0 0 24 24" class="${i < st ? 'on' : ''}" style="animation-delay:${.25 + i * .28}s">${STAR}</svg>`).join('')}</div><canvas class="face"></canvas><div class="say">“${end ? T('winAll') : T('thanks')[S.lvl % 3]}”</div><div class="stats"><div><b>${fmt(S.score)}</b>${T('sScore')}</div><div><b>${S.left}</b>${T('sLeft')}</div><div><b>×${S.maxCombo}</b>${T('sCombo')}</div></div><div class="acts two">${end ? '' : btn('next', T('next'), 1)}${btn('again', T('replay'))}${btn('home', T('home'))}</div>`, { next: () => introDlg(L.n + 1), again: () => { close(); begin('order', L.n); }, home }, home);
     Art.customer(dlg.querySelector('.face'), L.who, true); for (let i = 0; i < st; i++) setTimeout(() => Sound.star(i), 330 + i * 280);
   }
   function overDlg() {
     const o = S.mode === 'order', d = S.mode === 'daily', can = S.why === 'space' && !S.revived, L = o && LEVELS[S.lvl - 1];
-    const head = o ? (S.why === 'moves' ? 'ชิ้นหมดแล้ว' : 'ถาดเต็มแล้ว') : S.newBest ? 'สถิติใหม่!' : d && S.why === 'moves' ? 'ครบ 45 ชิ้น!' : 'ถาดเต็มแล้ว';
+    const head = T(o ? (S.why === 'moves' ? 'outMoves' : 'full') : S.newBest ? 'record' : d && S.why === 'moves' ? 'dailyDone' : 'full');
     const lack = o ? S.goals.filter(x => x[1] > 0) : [];
-    open(`<h2 id="d-h">${head}</h2>${o ? `<p>ยังขาดอีกนิดเดียว</p><div class="need">${lack.map(([t, n]) => `<div class="goal"><canvas data-t="${t}"></canvas><b>${n}</b>${Art.NAMES[t]}</div>`).join('')}</div>` : `<p class="big">${fmt(S.score)}</p><p>${d ? `ถาดวันที่ ${thaiDate(true)} ดีสุดวันนี้ ${fmt(P.daily[today()] || S.score)}` : `สูงสุดของคุณ ${fmt(P.best)}`}</p><div class="stats"><div><b>${S.lines}</b>แถวที่เคลียร์</div><div><b>×${S.maxCombo}</b>คอมโบสูงสุด</div><div><b>${S.moves}</b>ชิ้นที่วาง</div></div>`}<div class="acts two">${can ? btn('save', 'ให้เหมียวช่วยไปต่อ', 1, 'ใช้ได้เกมละครั้ง') : ''}${can ? btn('again', 'เล่นใหม่') : btn('again', 'เล่นใหม่', 1)}${!o ? btn('copy', 'คัดลอกผล') : can ? '' : btn('map', 'เลือกด่าน')}${btn('home', 'หน้าแรก')}</div>`, {
+    open(`<h2 id="d-h">${head}</h2>${o ? `<p>${T('lacking')}</p><div class="need">${lack.map(([t, n]) => `<div class="goal"><canvas data-t="${t}"></canvas><b>${n}</b>${T('sweets')[t]}</div>`).join('')}</div>` : `<p class="big">${fmt(S.score)}</p><p>${d ? T('dailyOver', dayName(), fmt(P.daily[today()] || S.score)) : T('yourBest', fmt(P.best))}</p><div class="stats"><div><b>${S.lines}</b>${T('sLines')}</div><div><b>×${S.maxCombo}</b>${T('sBestCombo')}</div><div><b>${S.moves}</b>${T('sPlaced')}</div></div>`}<div class="acts two">${can ? btn('save', T('revive'), 1, T('reviveSub')) : ''}${btn('again', T('again'), !can)}${!o ? btn('copy', T('copy')) : can ? '' : btn('map', T('pick'))}${btn('home', T('home'))}</div>`, {
       save: () => { close(); S.over = false; S.why = ''; S.revived = true; endAt = 0; S.meter = FULL; save(); hud(); aimOn(true); Sound.meow(true); }, again: () => { close(); begin(S.mode, S.lvl); }, map: mapDlg, home,
-      copy: b => { const s = `ขนมลงถาด ${d ? 'ถาดวันที่ ' + thaiDate(true) : 'โหมดเล่นเรื่อย ๆ'}\n${fmt(S.score)} คะแนน\nเคลียร์ ${S.lines} แถว คอมโบสูงสุด ×${S.maxCombo}\nทำได้มากกว่านี้ไหม?`, say = v => b.firstChild.textContent = v; try { navigator.clipboard.writeText(s).then(() => say('คัดลอกแล้ว'), () => say('คัดลอกไม่ได้')); } catch (e) { say('คัดลอกไม่ได้'); } },
+      copy: b => { const s = T('share', d ? dayName(true) : '', fmt(S.score), S.lines, S.maxCombo), say = v => b.firstChild.textContent = v; try { navigator.clipboard.writeText(s).then(() => say(T('copied')), () => say(T('copyFail'))); } catch (e) { say(T('copyFail')); } },
     }, home);
   }
   function setDlg() {
     const play = S.mode !== 'demo', sw = (k, l) => `<label class="opt" for="o-${k}">${l}<input type="checkbox" id="o-${k}" ${P.set[k] ? 'checked' : ''}></label>`;
-    open(`<h2 id="d-h">วิธีเล่นและตั้งค่า</h2>${sw('sfx', 'เสียงเอฟเฟกต์')}${sw('music', 'เพลงระนาด')}${sw('hint', 'คำใบ้เมื่อหยุดคิดนาน')}<ul class="how"><li><b>วางขนม</b> ลากขนมจากจานลงถาด เต็มแถวแนวนอนหรือแนวตั้งเมื่อไร แถวนั้นถูกเก็บทันที</li><li><b>คอมโบ</b> เก็บแถวให้ได้อีกภายใน 3 ชิ้น คะแนนจะคูณขึ้นเรื่อย ๆ</li><li><b>น้องเหมียว</b> เก็บครบ 8 แถวแล้วแตะแมว เหมียวจะกินขนมให้ 3×3 ช่อง</li><li><b>แฟร์ทุกตา</b> ขนมทั้ง 3 ชิ้นที่แจกมามีวิธีวางลงได้ครบเสมอ</li><li><b>คีย์บอร์ด</b> กด 1–3 เลือกขนม ลูกศรเลื่อน Enter วาง C เรียกเหมียว</li></ul><div class="acts two">${btn('x', play ? 'เล่นต่อ' : 'เข้าใจแล้ว', 1)}${play ? btn('again', 'เริ่มใหม่') + btn('home', 'หน้าแรก') : ''}</div>`, { x: close, again: () => { close(); begin(S.mode, S.lvl); }, home }, close);
+    open(`<h2 id="d-h">${T('settings')}</h2>${sw('sfx', T('sfx'))}${sw('music', T('music'))}${sw('hint', T('hint'))}<div class="opt"><span>${T('language')}</span><span class="langs"><button data-a="th" lang="th" aria-pressed="${lang === 'th'}">ไทย</button><button data-a="en" lang="en" aria-pressed="${lang === 'en'}">English</button></span></div><ul class="how">${T('how').map(([a, b]) => `<li><b>${a}</b> ${b}</li>`).join('')}</ul><div class="acts two">${btn('x', T(play ? 'resume' : 'ok'), 1)}${play ? btn('again', T('restart')) + btn('home', T('home')) : ''}</div>`, { x: close, th: () => { setLang('th'); setDlg(); }, en: () => { setLang('en'); setDlg(); }, again: () => { close(); begin(S.mode, S.lvl); }, home }, close);
     for (const k of ['sfx', 'music', 'hint']) $('#o-' + k).onchange = e => { P.set[k] = e.target.checked; applySet(); persist(); };
   }
   const applySet = () => { Sound.sfx = P.set.sfx; Sound.music = P.set.music; Sound.sync(); };
 
   // ---------- เริ่มระบบ ----------
   const tap = (id, f) => $(id).addEventListener('click', () => { Sound.wake(); Sound.click(); f(); });
-  tap('#m-play', () => start('endless')); tap('#m-daily', () => start('daily')); tap('#m-order', mapDlg); tap('#m-set', setDlg); tap('#b-set', () => { if (!S.over) setDlg(); }); tap('#b-home', goHome); tap('#t-x', aimOff);
+  tap('#m-play', () => start('endless')); tap('#m-daily', () => start('daily')); tap('#m-order', mapDlg); tap('#m-set', setDlg); tap('#b-set', () => { if (!S.over) setDlg(); }); tap('#b-home', goHome); tap('#t-x', aimOff); tap('#b-lang', () => setLang(lang === 'th' ? 'en' : 'th'));
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layout, 60); }); const retheme = () => layout();
   new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); darkMq.addEventListener('change', retheme);
   document.addEventListener('visibilitychange', () => Sound.sleep(document.hidden));

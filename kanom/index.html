@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ขนมลงถาด</title>
-<meta name="claude:search" content="เกมบล็อกพัซเซิลภาษาไทย ลากขนมไทยลงถาดเคลือบ 8x8 ให้เต็มแถวเพื่อเคลียร์และต่อคอมโบ แนวเดียวกับ Block Blast หรือ Tetris แบบไม่จับเวลา มีโหมดเล่นเรื่อย ๆ ออเดอร์ลูกค้า 40 ด่าน และถาดประจำวัน มีน้องเหมียววิเชียรมาศช่วยกินขนม ฉากร้านขนมสีเขียวน้ำทะเลกับโต๊ะผ้าขาวม้าสีแดง">
+<meta name="claude:search" content="เกมบล็อกพัซเซิลสองภาษา ไทยและอังกฤษ (Kanom Tray, a Thai dessert block puzzle) ลากขนมไทยลงถาดเคลือบ 8x8 ให้เต็มแถวเพื่อเคลียร์และต่อคอมโบ แบบไม่จับเวลา มีโหมดเล่นเรื่อย ๆ ออเดอร์ลูกค้า 40 ด่าน และถาดประจำวัน มีน้องเหมียววิเชียรมาศช่วยกินขนม ฉากร้านขนมสีเขียวน้ำทะเลกับโต๊ะผ้าขาวม้าสีแดง">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&family=Pattaya&display=swap" rel="stylesheet">
@@ -15,37 +15,38 @@
 
 <main id="app" data-screen="home">
   <header id="title">
-    <h1>ขนมลงถาด</h1>
-    <p>ลากขนมลงถาดให้เต็มแถว แล้วเก็บเกลี้ยง!</p>
+    <h1 data-i="title">ขนมลงถาด</h1>
+    <p data-i="tagline">ลากขนมลงถาดให้เต็มแถว แล้วเก็บเกลี้ยง!</p>
   </header>
 
   <div id="hud">
-    <button id="b-home" class="round" aria-label="กลับหน้าแรก"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10"/></svg></button>
+    <button id="b-home" class="round" aria-label="กลับหน้าแรก" data-ia="aHome"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10"/></svg></button>
     <div id="sign">
       <canvas id="who" hidden></canvas>
       <div id="score"><b id="s-num">0</b><span id="s-sub"></span></div>
       <ul id="goals" hidden></ul>
-      <div id="left" hidden><b id="l-num">0</b><span>ชิ้น</span></div>
+      <div id="left" hidden><b id="l-num">0</b><span data-i="left">ชิ้น</span></div>
     </div>
-    <button id="b-set" class="round" aria-label="ตั้งค่าและวิธีเล่น"><svg viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+    <button id="b-set" class="round" aria-label="ตั้งค่าและวิธีเล่น" data-ia="aSet"><svg viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
   </div>
 
   <div id="slot"></div>
 
   <nav id="menu">
     <button id="m-play" class="btn gold"><b>เล่นเลย</b><span id="t-play">เล่นได้เรื่อย ๆ ไม่จับเวลา</span></button>
-    <button id="m-order" class="btn"><b>ออเดอร์ลูกค้า</b><span id="t-order">40 ด่าน</span></button>
-    <button id="m-daily" class="btn"><b>ถาดประจำวัน</b><span id="t-daily"></span></button>
-    <div id="tools"><button id="m-set" class="link">วิธีเล่นและเสียง</button><claude-share></claude-share></div>
+    <button id="m-order" class="btn"><b data-i="orders">ออเดอร์ลูกค้า</b><span id="t-order">40 ด่าน</span></button>
+    <button id="m-daily" class="btn"><b data-i="daily">ถาดประจำวัน</b><span id="t-daily"></span></button>
+    <div id="tools"><button id="m-set" class="link" data-i="help">วิธีเล่นและเสียง</button><button id="b-lang" class="link" data-i="other">English</button><claude-share></claude-share></div>
   </nav>
 </main>
 
-<div id="toast" role="status" hidden><span></span><button id="t-x" class="link">ยกเลิก</button></div>
+<div id="toast" role="status" hidden><span></span><button id="t-x" class="link" data-i="cancel">ยกเลิก</button></div>
 <div id="live" class="sr" aria-live="polite"></div>
 <dialog id="dlg" aria-labelledby="d-h"></dialog>
 
 <script src="js/core.js"></script>
 <script src="js/levels.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/art.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
