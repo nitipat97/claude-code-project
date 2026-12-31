@@ -62,7 +62,7 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1, onlin
   }
   function wreck(c, from) {
     c.hp = 0; c.dead = 2.5; c.wrecks++; c.drift = c.charge = c.boost = c.spin = c.burn = c.over = c.slow = c.stick = c.emp = 0; c.slam = c.train = c.wings = c.yak = c.drone = c.heal = c.tstop = c.rain = 0;
-    if (from) { from.kills++; if (!from.net) from.gauge = Math.min(1, from.gauge + .25); } if (!c.net) note('w', c.id, from ? from.id : -1);
+    if (from && !from.net) { from.kills++; from.gauge = Math.min(1, from.gauge + .25); } if (!c.net) note('w', c.id, from ? from.id : -1);
     ev('wreck', { c, from, x: c.x, y: c.y, z: c.z });
   }
   function respawn(c) {
