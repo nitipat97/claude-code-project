@@ -1,0 +1,280 @@
+// จำลองการแข่งทั้งหมด (ฟิสิกส์ อาวุธ กับดัก AI) ไม่ยุ่งกับการวาดภาพ จึงทดสอบใน Node ได้
+// ส่งเหตุการณ์ออกทาง S.events ให้ภาพและเสียงไปแสดงต่อ
+import { specOf, partOf, byId, POWERS, SLOTS } from './data.js';
+
+const AIM = {}, CONE = {}, TURRET = {}; for (const s of SLOTS) { AIM[s.id] = s.aim; CONE[s.id] = s.cone; TURRET[s.id] = !!s.turret; }
+
+const G = 34, PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const wrapA = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
+
+export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
+  let r = seed >>> 0 || 1; const rnd = () => { r = (r + 0x6D2B79F5) | 0; let t = Math.imul(r ^ (r >>> 15), 1 | r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  let uid = 1; const tmp = {}, tmp2 = {}, tmp3 = {};
+  const S = { T, laps, level, time: 0, count: 3.8, state: 'count', cars: [], shots: [], traps: [], events: [], crates: T.crates.map(c => ({ ...c, ...pick3(T.at(c.s, c.d, tmp)), off: 0 })), order: [], finished: 0 };
+  function pick3(o) { return { x: o.x, y: o.y, z: o.z }; }
+  const ev = (t, o) => S.events.push(Object.assign({ t }, o));
+
+  entries.forEach((e, k) => {
+    const sp = specOf(e.design), s = -7 - k * 6.2, d = k % 2 ? 4.4 : -4.4, p = T.at(s, d, tmp);
+    const c = { id: k, name: e.name, ai: !!e.ai, human: !e.ai, skill: e.skill || 1, aggro: e.aggro || 1, lineOff: e.line || 0, design: e.design, sp, x: p.x, y: p.y, z: p.z, yaw: p.yaw, vx: 0, vz: 0, vy: 0, vf: 0, vl: 0, i: p.i, s: T.wrapS(s), d, prog: s, ground: true, air: 0,
+      steer: 0, drift: 0, charge: 0, boost: 0, boostMul: 1.3, ram: 0, spin: 0, slow: 0, stick: 0, emp: 0, burn: 0, burnBy: null, shield: 0, over: 0, slam: 0, inv: 0, dead: 0, hp: sp.hp, power: byId(POWERS, e.design.power), gauge: .45, kills: 0, wrecks: 0, dealt: 0, lap: 0, lapT: 0, best: 0, done: 0, rank: k + 1, wrong: 0, roll: 0, pitch: 0, rough: false, lock: 0, stuck: 0, blade: {}, start: -1,
+      w: SLOTS.map(q => ({ slot: q.id, part: partOf(e.design.slots[q.id]), cd: 0, re: 0, idle: 0, n: 0, ang: AIM[q.id] })).filter(w => w.part), sides: {}, ai_: { off: 0, t: rnd() * 2, trap: 1 + rnd() * 3, fire: 0, pow: 2 + rnd() * 4, blind: new Set(), seen: new Set() }, px: p.x, py: p.y, pz: p.z, pyaw: p.yaw };
+    for (const w of c.w) { c.sides[w.slot] = w.part.id; w.n = w.part.mag || 0; }
+    S.cars.push(c); S.order.push(c);
+  });
+  S.me = S.cars.find(c => c.human) || S.cars[0];
+
+  const mount = (c, slot, fwd = 0) => { const m = c.sp.slots[slot], sy = Math.sin(c.yaw), cy = Math.cos(c.yaw); return { x: c.x + m[0] * cy + (m[2] + fwd) * sy, y: c.y + m[1] + .35, z: c.z - m[0] * sy + (m[2] + fwd) * cy }; };
+
+  function findTarget(c, base, cone, range) {
+    let best = null, bs = 1e9;
+    for (const o of S.cars) {
+      if (o === c || o.dead || o.done) continue;
+      const dx = o.x - c.x, dz = o.z - c.z, q = Math.hypot(dx, dz); if (q > range || q < .5 || Math.abs(o.y - c.y) > 7) continue;
+      let ds = Math.abs(o.s - c.s); if (ds > T.L / 2) ds = T.L - ds; if (ds > range * 1.35 + 10) continue;
+      const a = Math.abs(wrapA(Math.atan2(dx, dz) - c.yaw - base)); if (a > cone) continue;
+      const sc = q * (1 + a * 1.4); if (sc < bs) { bs = sc; best = o; }
+    }
+    return best;
+  }
+
+  function armored(c, fx, fz) { const a = wrapA(Math.atan2(fx - c.x, fz - c.z) - c.yaw), b = Math.abs(a), S = c.sides, A = k => S[k] === 'armor'; return A('roof') || A('deck') ? .75 : (b < .85 ? A('nose') || A('fl') || A('fr') : b > 2.3 ? A('tail') : a > 0 ? A('left') : A('right')) ? .5 : 1; }
+  // ใช้กระสุนหนึ่งนัด หมดแม็กแล้วเริ่มรีโหลด
+  function spend(c, w) { const p = w.part, over = c.over > 0; w.cd = p.cd * (over ? .5 : 1); w.kick = 1; w.idle = 0; w.re = 0; if (!over && --w.n <= 0) { w.n = 0; w.re = p.reload; ev('empty', { c, w }); } }
+  const loaded = w => w.n > 0;
+
+  function hurt(c, dmg, from, fx, fz, kind) {
+    if (c.dead || c.done || c.inv > 0 || S.state !== 'race') return 0;
+    if (c.shield > 0) { ev('block', { c }); return 0; }
+    dmg *= armored(c, fx, fz);
+    if (from && from.ai && c.human) dmg *= .55 + level.aim * .35;
+    c.hp -= dmg;
+    if (from && from !== c) { from.dealt += dmg; from.gauge = Math.min(1, from.gauge + dmg * .005); }
+    if (kind !== 'burn') ev('hit', { c, dmg, from, kind, x: c.x, y: c.y + .9, z: c.z });
+    if (c.hp <= 0) wreck(c, from !== c ? from : null);
+    return dmg;
+  }
+  function wreck(c, from) {
+    c.hp = 0; c.dead = 2.5; c.wrecks++; c.drift = c.charge = c.boost = c.spin = c.burn = c.over = c.slow = c.stick = c.emp = 0; c.slam = 0;
+    if (from) { from.kills++; from.gauge = Math.min(1, from.gauge + .25); }
+    ev('wreck', { c, from, x: c.x, y: c.y, z: c.z });
+  }
+  function respawn(c) {
+    const p = T.at(c.s, clamp(c.d, -5, 5), tmp); Object.assign(c, { x: p.x, y: p.y + .1, z: p.z, yaw: p.yaw, vy: 0, i: p.i, dead: 0, hp: c.sp.hp, inv: 2.4, ground: true, stuck: 0 });
+    const v = c.sp.top * .45; c.vx = p.tx * v; c.vz = p.tz * v; c.px = c.x; c.py = c.y; c.pz = c.z; c.pyaw = c.yaw; ev('respawn', { c });
+  }
+  S.reset = c => { if (!c.dead && !c.done && S.state === 'race') { const h = c.hp; respawn(c); c.hp = h; c.inv = 1; c.vx *= .3; c.vz *= .3; } };
+
+  function knock(c, x, z, power, up) { const dx = c.x - x, dz = c.z - z, q = Math.hypot(dx, dz) || 1, k = power / c.sp.mass; c.vx += dx / q * k; c.vz += dz / q * k; if (up) { c.vy = Math.max(c.vy, up / Math.sqrt(c.sp.mass)); c.ground = false; } }
+  function spinOut(c, t) { if (c.shield > 0 || c.inv > 0 || c.dead || c.done) return; c.spin = Math.max(c.spin, t); c.drift = 0; c.charge = 0; c.boost = 0; ev('spin', { c }); }
+  function explode(x, y, z, R, dmg, from, o = {}) {
+    ev('boom', { x, y, z, r: R, kind: o.kind });
+    for (const c of S.cars) { if (c.dead || (c === from && !o.self)) continue; const q = Math.hypot(c.x - x, c.z - z); if (q > R + 1.2 || Math.abs(c.y - y) > 6) continue; const f = 1 - .5 * clamp(q / R, 0, 1); if (c.inv <= 0 && c.shield <= 0 && !c.done) { knock(c, x, z, (o.knock || 6) * f, o.up || 0); if (o.spin && f > .55) spinOut(c, o.spin); } hurt(c, dmg * f, from, x, z, o.kind); }
+  }
+
+  // ---------- อาวุธ ----------
+  function fireGun(c, w) {
+    const p = w.part, over = c.over > 0; if (w.cd > 0) return; if (!loaded(w) && !over) return;
+    const base = AIM[w.slot], roof = TURRET[w.slot], near = p.id === 'flame' || p.id === 'tesla', mul = (roof ? .75 : 1) * (over ? 1.15 : 1);
+    let tgt = findTarget(c, base, p.id === 'tesla' ? PI : p.id === 'flame' && !roof ? p.cone : CONE[w.slot], p.range);
+    if (near && !tgt && c.ai) return;
+    if (p.id === 'tesla' && !tgt) return;
+    spend(c, w);
+    let a = c.yaw + base;
+    if (tgt && p.id !== 'missile') { const dx = tgt.x - c.x, dz = tgt.z - c.z, q = Math.hypot(dx, dz), lead = p.speed ? q / p.speed : 0, err = c.ai ? (1.1 - level.aim) * .14 * (rnd() - .5) : 0; a = Math.atan2(dx + (tgt.vx) * lead, dz + (tgt.vz) * lead) + err; }
+    if (roof) w.ang = wrapA(a - c.yaw);
+    const m = mount(c, w.slot); m.x += Math.sin(a) * 1.1; m.z += Math.cos(a) * 1.1;
+    if (p.id === 'mg') { const b = a + (rnd() - .5) * p.spread * 2; shot(c, 'mg', m, b, p.speed, p.range / p.speed, p.dmg * mul, p); ev('mg', { c, w, ...m, a: b }); }
+    else if (p.id === 'shotgun') { for (let i = 0; i < p.pellets; i++) shot(c, 'mg', m, a + ((i + .5) / p.pellets - .5) * p.spread * 2 + (rnd() - .5) * .04, p.speed * (.92 + rnd() * .16), p.range / p.speed, p.dmg * mul, p); ev('shotgun', { c, w, ...m, a }); }
+    else if (p.id === 'disc') { const b = shot(c, 'disc', m, a, p.speed, 5, p.dmg * mul, p); b.left = p.bounce; b.age = 0; ev('disc', { c, w, ...m, a }); }
+    else if (p.id === 'ice') { shot(c, 'ice', m, a, p.speed, p.range / p.speed, p.dmg * mul, p); ev('ice', { c, w, ...m, a }); }
+    else if (p.id === 'cannon') { shot(c, 'cannon', m, a, p.speed, p.range / p.speed, p.dmg * mul, p); ev('cannon', { c, w, ...m, a }); if (w.slot === 'left' || w.slot === 'right') { c.vx -= Math.sin(a) * 3; c.vz -= Math.cos(a) * 3; } }
+    else if (p.id === 'missile') {
+      const back = w.slot === 'tail'; let best = null, bq = 1e9;
+      for (const o of S.cars) { if (o === c || o.dead || o.done) continue; let q = (o.prog - c.prog) * (back ? -1 : 1); if (q < 1) q = back || roof ? 400 - q * 3 : 1e8; if (q < bq && q < 170) { bq = q; best = o; } }
+      const b = shot(c, 'missile', m, a, p.speed, 3.4, p.dmg * mul, p); b.tgt = best; b.back = back; if (best) best.lock = 2; ev('missile', { c, w, ...m, a, tgt: best });
+    }
+    else if (p.id === 'laser') {
+      let len = p.range, hi = c.i; const sx = Math.sin(a), cz = Math.cos(a); for (let q = 6; q <= p.range; q += 5) { T.locate(m.x + sx * q, m.z + cz * q, hi, tmp); hi = tmp.i; if (Math.abs(tmp.d) > tmp.hw + tmp.sh + 2) { len = q; break; } }
+      const hits = []; for (const o of S.cars) { if (o === c || o.dead) continue; const dx = o.x - m.x, dz = o.z - m.z, al = dx * sx + dz * cz; if (al < 0 || al > len + 2) continue; if (Math.abs(dx * cz - dz * sx) < o.sp.radius + .4 && Math.abs(o.y - c.y) < 7) hits.push([al, o]); }
+      hits.sort((A, B) => A[0] - B[0]); let ty = c.y; if (hits.length) ty = hits[hits.length - 1][1].y; else { T.locate(m.x + sx * len, m.z + cz * len, hi, tmp); ty = T.height(tmp.s, tmp.d); }
+      ev('laser', { c, w, ...m, x2: m.x + sx * len, y2: ty + 1, z2: m.z + cz * len }); for (const h of hits) { hurt(h[1], p.dmg * mul, c, m.x, m.z, 'laser'); if (h[1].shield > 0) break; }
+    }
+    else if (p.id === 'flame') { ev('flame', { c, w, ...m, a }); for (const o of S.cars) { if (o === c || o.dead) continue; const dx = o.x - m.x, dz = o.z - m.z, q = Math.hypot(dx, dz); if (q < p.range && Math.abs(o.y - c.y) < 4 && Math.abs(wrapA(Math.atan2(dx, dz) - a)) < p.cone * (q < 5 ? 2 : 1)) { hurt(o, p.dmg * mul, c, m.x, m.z, 'flame'); if (o.shield <= 0) { o.burn = p.burn; o.burnBy = c; } } } }
+    else if (p.id === 'tesla') { const l = S.cars.filter(o => o !== c && !o.dead && !o.done && Math.hypot(o.x - c.x, o.z - c.z) < p.range && Math.abs(o.y - c.y) < 6).sort((A, B) => Math.hypot(A.x - c.x, A.z - c.z) - Math.hypot(B.x - c.x, B.z - c.z)).slice(0, 2); ev('tesla', { c, w, ...m, to: l }); for (const o of l) { hurt(o, p.dmg * mul, c, c.x, c.z, 'tesla'); if (o.shield <= 0) o.slow = Math.max(o.slow, p.slow); } }
+  }
+  function shot(c, type, m, a, speed, life, dmg, p) { const vv = c.vf * Math.cos(a - c.yaw), sp = speed + Math.max(0, vv) * (type === 'mg' ? .35 : .3), b = { id: uid++, type, x: m.x, y: m.y, z: m.z, a, v: sp, life, dmg, p, from: c, i: c.i }; S.shots.push(b); return b; }
+
+  function dropTrap(c, w) {
+    const p = w.part, over = c.over > 0; if (w.cd > 0 || (!loaded(w) && !over)) return false; spend(c, w); const front = w.slot === 'nose' || w.slot === 'fl' || w.slot === 'fr';
+    let s = c.s, d = c.d, fly = .5;
+    if (w.slot === 'tail') { s -= 4.6; fly = .22; } else if (front) { s += 26 + c.vf * .75; fly = .62; } else if (TURRET[w.slot]) { s += 44 + c.vf * .9; fly = .8; } else { d += (w.slot === 'left' ? -1 : 1) * 7.5; s += c.vf * .28; fly = .35; }
+    const q = T.at(s, 0, tmp), W = q.hw - 1.5; d = clamp(d, -W, W); if (front || TURRET[w.slot]) { const o = S.cars.filter(o => o !== c && !o.dead).map(o => [o, o.prog - c.prog]).filter(x => x[1] > 6 && x[1] < 90).sort((A, B) => A[1] - B[1])[0]; if (o) d = clamp(o[0].d, -W, W); }
+    const e = T.at(s, d, tmp), m = mount(c, w.slot), mine = S.traps.filter(t => t.from === c); if (mine.length >= 5) mine[0].life = 0;
+    const t = { id: uid++, type: p.id, p, from: c, x: e.x, y: e.y, z: e.z, yaw: e.yaw, s: T.wrapS(s), d, sx: m.x, sy: m.y, sz: m.z, fly, fly0: fly, life: p.life, r: p.r, age: 0, uses: p.id === 'mine' ? 1 : 3, bank: T.bank[e.i], over };
+    S.traps.push(t); ev('trap', { c, w, trap: t }); return true;
+  }
+
+  function usePower(c) {
+    if (c.gauge < 1 || c.dead || c.done || c.spin > 0) return; const id = c.power.id; c.gauge = 0; ev('power', { c, id });
+    if (id === 'over') { c.over = 6; for (const w of c.w) { w.n = w.part.mag || 0; w.re = 0; w.cd = 0; } }
+    if (id === 'nitro') { c.boost = 2.8; c.boostMul = 1.52; c.ram = 2.8; }
+    if (id === 'shield') c.shield = 5;
+    if (id === 'slam') { c.vy = 16.5; c.ground = false; c.slam = 1; c.inv = Math.max(c.inv, .5); }
+    if (id === 'warp') { const p = T.at(c.s + 55, clamp(c.d, -T.hw[c.i] + 2, T.hw[c.i] - 2), tmp), da = p.yaw - Math.atan2(T.tx[c.i], T.tz[c.i]), v = Math.max(c.vf, c.sp.top * .9), ox = c.x, oy = c.y, oz = c.z; c.x = p.x; c.y = p.y + .2; c.z = p.z; c.yaw = wrapA(c.yaw + da) * .3 + p.yaw * .7; if (Math.abs(wrapA(c.yaw - p.yaw)) > .5) c.yaw = p.yaw; c.vx = Math.sin(c.yaw) * v; c.vz = Math.cos(c.yaw) * v; c.i = p.i; c.prog += 55; c.s = T.wrapS(c.s + 55); c.boost = Math.max(c.boost, .7); c.boostMul = 1.3; c.inv = Math.max(c.inv, .6); c.px = c.x; c.py = c.y; c.pz = c.z; c.pyaw = c.yaw; ev('warp', { c, ox, oy, oz }); }
+    if (id === 'emp') { ev('emp', { c }); for (const o of S.cars) if (o !== c && !o.dead && !o.done && o.shield <= 0 && o.inv <= 0 && Math.abs(o.prog - c.prog) < 60) { o.emp = 3; o.boost = 0; o.over = 0; hurt(o, 6, c, c.x, c.z, 'emp'); } }
+  }
+
+  // ---------- AI ----------
+  const IN = { steer: 0, gas: 0, brake: 0, drift: false, fire: false, trap: false, power: false };
+  function think(c, dt) {
+    const A = c.ai_, I = IN; I.gas = 1; I.brake = 0; I.drift = false; I.fire = false; I.trap = false; I.power = false;
+    const look = 9 + c.vf * .4, q = T.at(c.s + look, 0, tmp2), lim = q.hw - 2.2; A.t -= dt; if (A.t < 0) { A.t = 1.5 + rnd() * 2.5; A.off = (rnd() - .5) * 5 + c.lineOff * 5; }
+    let want = T.line[q.i] * .9 + A.off, avoid = 0;
+    for (const t of S.traps) { let ds = t.s - c.s; if (ds < -T.L / 2) ds += T.L; if (ds < 1 || ds > 34) continue; if (!A.seen.has(t.id)) { A.seen.add(t.id); if (rnd() > .5 + level.aim * .42 || t.from === c) A.blind.add(t.id); } if (A.blind.has(t.id) && t.from !== c) continue; const dd = want - t.d, need = t.r + 2.4; if (Math.abs(dd) < need) { want = t.d + (dd >= 0 ? need : -need); if (Math.abs(want) > lim) want = t.d - Math.sign(want) * need; } }
+    if (c.hp < c.sp.hp * .6 || c.w.some(w => w.re > 1.5)) { let bb = 1e9, bd = null; for (const k of S.crates) { if (k.off > 0) continue; let ds = k.s - c.s; if (ds < -T.L / 2) ds += T.L; if (ds < 4 || ds > 42) continue; if (c.hp < c.sp.hp * .6 !== (k.kind === 'fix')) continue; const v = Math.abs(k.d - c.d); if (v < bb && v < ds * .4) { bb = v; bd = k.d; } } if (bd !== null) want = bd; }
+    for (const o of S.cars) { if (o === c || o.dead) continue; let ds = o.prog - c.prog; if (ds > 1 && ds < 16 && Math.abs(o.d - c.d) < 3.2 && c.vf > o.vf - 1 && c.w.every(w => w.part.id !== 'blade')) want = o.d + (c.d >= o.d ? 4.4 : -4.4); }
+    want = clamp(want, -lim, lim);
+    const p = T.at(c.s + look, want, tmp2), err = wrapA(Math.atan2(p.x - c.x, p.z - c.z) - c.yaw); I.steer = clamp(-err * 2.7, -1, 1);
+    let k = 0; for (let j = 4; j < 10 + c.vf * .55; j += 4) { const i = T.at(c.s + j, 0, tmp3).i; if (Math.abs(T.curv[i]) > Math.abs(k)) k = T.curv[i]; }
+    const vmax = 1.72 * c.sp.turn * c.sp.grip ** .35 / Math.max(.004, Math.abs(k)) * 1.02; if (c.vf > vmax) { I.gas = 0; if (c.vf > vmax * 1.12) I.brake = 1; }
+    const here = T.curv[c.i]; if (Math.abs(k) > .0165 && Math.abs(here) > .012 && c.vf > 28 && Math.sign(here) === -Math.sign(I.steer) && Math.abs(I.steer) > .22) I.drift = true; if (c.drift && Math.abs(here) > .008) I.drift = true;
+    // ยิงเมื่อมีเป้า และเว้นจังหวะตามระดับความยาก
+    A.fire -= dt; if (A.fire < -(.5 + level.aim * 1.4) * c.aggro) A.fire = (1.7 - level.aim) * (.5 + rnd() * .9);
+    if (S.time > level.wait && A.fire < 0) for (const w of c.w) if (w.part.type === 'gun' && loaded(w) && findTarget(c, AIM[w.slot], w.part.id === 'missile' ? PI : CONE[w.slot] * 1.4, w.part.range * .85)) { if (w.part.id === 'missile' && !TURRET[w.slot] && c.rank === 1) continue; I.fire = true; break; }
+    A.trap -= dt; if (A.trap < 0 && S.time > 6) { const hasT = c.w.find(w => w.part.type === 'trap' && loaded(w)); if (hasT) { const f = hasT.slot === 'tail'; if (S.cars.some(o => o !== c && !o.dead && (f ? c.prog - o.prog > 5 && c.prog - o.prog < 45 : AIM[hasT.slot] === 0 ? o.prog - c.prog > 12 && o.prog - c.prog < 95 : Math.abs(o.prog - c.prog) < 7))) { I.trap = true; A.trap = (2.6 + rnd() * 4.5) / (.5 + level.aim * .6) / c.aggro; } } }
+    A.pow -= dt; if (c.gauge >= 1 && A.pow < 0 && S.time > 6) { const near = S.cars.filter(o => o !== c && !o.dead && Math.abs(o.prog - c.prog) < 30).length, id = c.power.id, straight = Math.abs(k) < .012; if (id === 'nitro' || id === 'warp' ? straight : id === 'slam' ? S.cars.some(o => o !== c && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 13) : near) { I.power = true; A.pow = 3 + rnd() * 6; } }
+    return I;
+  }
+
+  // ---------- รถหนึ่งคันต่อหนึ่งก้าวเวลา ----------
+  const OFF = { steer: 0, gas: 0, brake: 0, drift: false, fire: false, trap: false, power: false };
+  function stepCar(c, I, dt) {
+    c.px = c.x; c.py = c.y; c.pz = c.z; c.pyaw = c.yaw;
+    if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) respawn(c); return; }
+    const sp = c.sp; for (const k of ['boost', 'ram', 'spin', 'slow', 'stick', 'emp', 'burn', 'shield', 'over', 'inv', 'lock', 'ice']) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+    if (c.burn > 0) hurt(c, 4.5 * dt, c.burnBy, c.x, c.z, 'burn'); if (c.dead) return;
+    if (S.state === 'race' && !c.done) { c.gauge = Math.min(1, c.gauge + dt / c.power.cd); }
+    if (c.spin > 0) I = OFF;
+    c.steer += (I.steer - c.steer) * Math.min(1, dt * 11);
+    const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw); let vf = c.vx * sy + c.vz * cy, vl = c.vx * cy - c.vz * sy; // vl + = ซ้าย
+    // ดริฟต์
+    if (c.ground && I.drift && !c.drift && Math.abs(I.steer) > .2 && vf > 18) { c.drift = Math.sign(I.steer); c.charge = 0; ev('drift', { c }); }
+    if (c.drift && (!I.drift || vf < 14 || (c.charge > .3 && I.steer * c.drift < -.95))) { const lv = c.charge > 2.5 ? 3 : c.charge > 1.45 ? 2 : c.charge > .65 ? 1 : 0; if (lv && !(vf < 14)) { c.boost = Math.max(c.boost, [0, .5, .95, 1.5][lv]); c.boostMul = Math.max(c.boost > 0 ? c.boostMul : 1, 1.24 + lv * .03); ev('mini', { c, lv }); c.gauge = Math.min(1, c.gauge + .04 * lv); } c.drift = 0; c.charge = 0; }
+    if (c.drift && c.ground) { c.charge += dt * (.75 + .55 * Math.max(0, I.steer * c.drift)); c.gauge = Math.min(1, c.gauge + dt * .025); }
+    const f = Math.min(1, Math.abs(vf) / 13) * Math.sign(vf || 1), hi = 1 - .16 * clamp((vf - 30) / 30, 0, 1);
+    let yr = c.drift ? -(c.drift * 1.28 + c.steer * .82) * sp.turn : -c.steer * 1.92 * sp.turn * hi; if (!c.ground) yr *= .45; if (c.stick > 0) yr *= .6; c.yaw = wrapA(c.yaw + yr * f * dt);
+    // แรงขับ
+    let mul = 1; c.rough = Math.abs(c.d) > T.hw[c.i] + .4 && c.ground; if (c.rough) mul *= 1 - .46 * sp.rough; if (c.slow > 0) mul *= .7; if (c.stick > 0) mul *= .3; if (c.emp > 0) mul *= .74; if (c.over > 0) mul *= 1.06; if (c.drift) mul *= .965; if (c.boost > 0) mul *= c.stick > 0 ? 1.1 : c.boostMul; else c.boostMul = 1;
+    if (c.ai && !c.done) mul *= level.speed * c.skill * (1 + clamp((S.me.prog - c.prog) / 220, -1, 1) * level.rubber) * (S.me.ai ? 1 : 1); if (c.done) mul *= .72;
+    const top = sp.top * mul;
+    if (c.ground || c.boost > 0) {
+      if (c.boost > 0) vf += (vf < top ? 78 : 0) * dt; else if (I.gas > 0 && vf < top) vf += sp.acc * 1.65 * (1 - vf / top) * I.gas * dt + 2.5 * dt;
+      if (vf > top) vf += (top - vf) * Math.min(1, dt * (c.stick > 0 ? 6 : 1.7)); if (I.brake) vf -= (vf > 0 ? 58 : 16) * dt * (vf < -11 ? 0 : 1); if (!I.gas && !I.brake && c.boost <= 0) vf *= Math.exp(-dt * .75); if (c.spin > 0) vf *= Math.exp(-dt * 1.5);
+    }
+    const grip = c.ground ? (c.drift ? 4.4 : c.spin > 0 ? 1.2 : 7.6) * sp.grip * (c.rough ? .8 : 1) : .25, keep = Math.exp(-grip * dt), lost = Math.abs(vl) * (1 - keep); vl *= keep; if (c.ground && vf > 5 && I.gas) vf += lost * .42 * Math.min(1, Math.abs(vl) / (vf + 1) * 2.5);
+    c.vf = vf; c.vl = vl; const s2 = Math.sin(c.yaw), c2 = Math.cos(c.yaw); // หมุนเฉพาะหน้ารถ ความเร็วเดิมยังอยู่ จึงไถลได้
+    const ox = sy * vf + cy * vl, oz = cy * vf - sy * vl; c.vx = ox; c.vz = oz; c.x += c.vx * dt; c.z += c.vz * dt; void s2; void c2;
+    // สนาม กำแพง
+    T.locate(c.x, c.z, c.i, tmp); let lim = tmp.hw + tmp.sh - sp.radius * .62; c.wall = 0;
+    if (Math.abs(tmp.d) > lim) {
+      const sd = Math.sign(tmp.d), over = Math.abs(tmp.d) - lim, nx = -tmp.tz * sd, nz = tmp.tx * sd, vn = c.vx * nx + c.vz * nz; c.x -= nx * over; c.z -= nz * over; c.wall = sd;
+      if (vn > 0) { c.vx -= nx * vn * 1.28; c.vz -= nz * vn * 1.28; const hit = Math.min(1, vn / 30); c.vx *= 1 - hit * .3; c.vz *= 1 - hit * .3; if (vn > 5) { ev('bump', { c, v: vn, x: c.x + nx * 1.6, y: c.y + .6, z: c.z + nz * 1.6 }); const ta = Math.atan2(tmp.tx, tmp.tz), da = wrapA(ta - c.yaw); if (Math.abs(da) < 1.5) c.yaw = wrapA(c.yaw + da * .35 * hit); } else if (vf > 12 && rnd() < .5) ev('scrape', { c, x: c.x + nx * 1.5, y: c.y + .4, z: c.z + nz * 1.5 }); }
+      tmp.d = sd * lim;
+    }
+    let ds = tmp.s - c.s; if (ds > T.L / 2) ds -= T.L; else if (ds < -T.L / 2) ds += T.L; c.prog += ds; c.s = tmp.s; c.d = tmp.d; c.i = tmp.i;
+    const dot = c.vx * tmp.tx + c.vz * tmp.tz; c.wrong = dot < -4 ? c.wrong + dt : 0;
+    // พื้นและการลอยตัว
+    const gy = T.height(c.s, c.d), oy = c.y; c.vy -= G * dt; const ny = c.y + c.vy * dt;
+    if (ny <= gy || (c.ground && ny - gy < .42 && c.vy < 9)) {
+      if (!c.ground && c.air > .28) { ev('land', { c, v: -c.vy }); }
+      if (c.slam && c.air > .3) { c.slam = 0; ev('slam', { c, x: c.x, y: gy, z: c.z }); for (const o of S.cars) if (o !== c && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 15 && Math.abs(o.y - gy) < 5 && o.shield <= 0 && o.inv <= 0 && !o.done) { knock(o, c.x, c.z, 13, 9); hurt(o, 24, c, c.x, c.z, 'slam'); spinOut(o, .7); } }
+      c.y = gy; c.vy = c.ground ? clamp((gy - oy) / dt, -18, 14) : 0; c.ground = true; c.air = 0;
+    } else { c.y = ny; if (ny - gy > .3) { c.ground = false; c.air += dt; } }
+    if (c.ground) for (const b of T.boosts) { const q = c.s - b.s; if (q > 0 && q < b.len && Math.abs(c.d - b.lat) < b.hw + .8 && c.boost < .7) { c.boost = .95; c.boostMul = Math.max(1.32, c.boostMul); ev('boost', { c }); } }
+    // อาวุธ
+    for (const w of c.w) { if (w.cd > 0) w.cd -= dt; w.kick = Math.max(0, (w.kick || 0) - dt * 7); if (w.part.mag) { w.idle += dt; if (w.re > 0) { w.re -= dt; if (w.re <= 0) { w.re = 0; w.n = w.part.mag; ev('reloaded', { c, w }); } } else if (w.n < w.part.mag && w.idle > 2.6) { w.n = Math.min(w.part.mag, w.n + w.part.mag * dt / w.part.reload); } } if (TURRET[w.slot] && w.part.type === 'gun') { const t = findTarget(c, 0, PI, w.part.range), a = t ? wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.yaw) : 0; w.ang = wrapA(w.ang + clamp(wrapA(a - w.ang), -dt * 9, dt * 9)); w.tgt = t; } }
+    if (S.state === 'race' && !c.done) {
+      if (c.emp <= 0) { if (I.fire) for (const w of c.w) if (w.part.type === 'gun') { if (c.ai && !TURRET[w.slot] && w.part.id !== 'missile' && !findTarget(c, AIM[w.slot], CONE[w.slot] * 1.5, w.part.range)) continue; fireGun(c, w); } if (I.trap && !c.trapHeld) for (const w of c.w) if (w.part.type === 'trap') dropTrap(c, w); }
+      c.trapHeld = I.trap && !c.ai; if (I.power) usePower(c);
+      for (const k of S.crates) if (k.off <= 0 && Math.abs(k.x - c.x) < 2.5 && Math.abs(k.z - c.z) < 2.5 && Math.abs(k.y - c.y) < 3) { k.off = 5; if (k.kind === 'fix') c.hp = Math.min(sp.hp, c.hp + sp.hp * .3); else { for (const w of c.w) if (w.part.mag) { w.n = w.part.mag; w.re = 0; } c.gauge = Math.min(1, c.gauge + .2); } ev('crate', { c, kind: k.kind, x: k.x, y: k.y + 1, z: k.z }); }
+      const lap = Math.floor(c.prog / T.L); c.lapT += dt;
+      if (lap > c.lap) { const t = c.lapT; c.lapT = 0; if (!c.best || t < c.best) c.best = t; c.lap = lap; if (lap >= laps) { c.done = S.time; c.rank = ++S.finished; c.shield = c.over = c.boost = 0; ev('finish', { c }); } else ev('lap', { c, lap, time: t }); }
+    }
+    // AI ติดขัดให้วางใหม่
+    if (c.ai && S.state === 'race') { c.stuck = Math.abs(c.vf) < 4 && c.spin <= 0 && c.stick <= 0 ? c.stuck + dt : 0; if (c.stuck > 2.2 || c.wrong > 2.5) { c.wrong = 0; S.reset(c); } }
+  }
+
+  function collide(dt) {
+    const C = S.cars;
+    for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) {
+      const a = C[i], b = C[j]; if (a.dead || b.dead) continue; const dx = b.x - a.x, dz = b.z - a.z, dy = b.y - a.y; if (Math.abs(dy) > 2.2) continue;
+      const q = Math.hypot(dx, dz) || .01;
+      for (const [u, v, sx] of [[a, b, 1], [b, a, -1]]) for (const w of u.w) if (w.part.id === 'blade' && S.state === 'race') { const m = mount(u, w.slot, 0), base = u.yaw + AIM[w.slot], mx = m.x + Math.sin(base) * (TURRET[w.slot] ? 0 : 1.1), mz = m.z + Math.cos(base) * (TURRET[w.slot] ? 0 : 1.1), R = (w.part.reach + (TURRET[w.slot] ? 1 : 0)) * (u.over > 0 ? 1.4 : 1); if (Math.hypot(v.x - mx, v.z - mz) < R + v.sp.radius * .55 && u.emp <= 0) { hurt(v, w.part.dmg * dt * (u.over > 0 ? 1.5 : 1), u, u.x, u.z, 'blade'); w.cut = .12; } void sx; }
+      const R = (a.sp.radius + b.sp.radius) * .92; if (q >= R) continue;
+      const nx = dx / q, nz = dz / q, ma = a.sp.mass * (a.ram > 0 ? 3 : 1), mb = b.sp.mass * (b.ram > 0 ? 3 : 1), M = ma + mb, pen = R - q; a.x -= nx * pen * mb / M; a.z -= nz * pen * mb / M; b.x += nx * pen * ma / M; b.z += nz * pen * ma / M;
+      const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz; if (rv < 0) { const J = -rv * 1.45 * ma * mb / M; a.vx -= nx * J / ma; a.vz -= nz * J / ma; b.vx += nx * J / mb; b.vz += nz * J / mb; if (rv < -4) ev('bump', { c: a, o: b, v: -rv, x: a.x + nx * 1.6, y: a.y + .8, z: a.z + nz * 1.6 }); }
+      for (const [u, v] of [[a, b], [b, a]]) { if (u.ram > 0 && v.inv <= 0 && !(v.spin > 0)) { hurt(v, 16, u, u.x, u.z, 'ram'); knock(v, u.x, u.z, 14, 7); spinOut(v, .8); } if (u.sp.ram && rv < -5 && u.vf > v.vf && Math.abs(wrapA(Math.atan2(v.x - u.x, v.z - u.z) - u.yaw)) < .8 && !(v.plowed > S.time)) { v.plowed = S.time + .8; hurt(v, u.sp.ram, u, u.x, u.z, 'ram'); knock(v, u.x, u.z, 9, 4); } if (u.sp.scrape) hurt(v, u.sp.scrape * dt, u, u.x, u.z, 'burn'); }
+    }
+  }
+
+  function stepShots(dt) {
+    for (const b of S.shots) {
+      b.life -= dt; b.px = b.x; b.py = b.y; b.pz = b.z;
+      if (b.type === 'missile') {
+        T.locate(b.x, b.z, b.i, tmp3); let ax = null, az; const t = b.tgt;
+        if (t && !t.dead && !t.done) { t.lock = Math.max(t.lock, .25); b.v = Math.max(b.v, Math.abs(t.vf) + 24); let ds = Math.abs(t.s - tmp3.s); if (ds > T.L / 2) ds = T.L - ds; if (ds < 34) { ax = t.x + t.vx * .08; az = t.z + t.vz * .08; } }
+        if (ax === null) { const e = T.at(tmp3.s + (b.back ? -15 : 15), clamp(tmp3.d * .8, -6, 6), tmp2); ax = e.x; az = e.z; }
+        const e = wrapA(Math.atan2(ax - b.x, az - b.z) - b.a); b.a += clamp(e, -dt * 5.2, dt * 5.2);
+      }
+      const sx = Math.sin(b.a), cz = Math.cos(b.a), n = b.v > 110 ? 2 : 1; let hit = null; if (b.type === 'disc') b.age += dt;
+      for (let k = 0; k < n && !hit; k++) {
+        b.x += sx * b.v * dt / n; b.z += cz * b.v * dt / n;
+        for (const o of S.cars) if ((o !== b.from || b.age > 1.2) && !o.dead && Math.abs(o.y + .8 - b.y) < 3 && (o.x - b.x) ** 2 + (o.z - b.z) ** 2 < (o.sp.radius + .25) ** 2) { hit = o; break; }
+      }
+      T.locate(b.x, b.z, b.i, tmp3, 6); b.i = tmp3.i; const gy = T.height(tmp3.s, tmp3.d) + 1.05; b.y += (gy - b.y) * Math.min(1, dt * 9); if (b.y < gy - .5) b.y = gy - .5;
+      const wall = Math.abs(tmp3.d) > tmp3.hw + tmp3.sh + 1;
+      if (hit) {
+        if (hit.shield > 0) { b.a = wrapA(Math.atan2(b.x - hit.x, b.z - hit.z)); b.tgt = b.from; b.from = hit; b.life = 1.4; b.x += Math.sin(b.a) * 2; b.z += Math.cos(b.a) * 2; ev('block', { c: hit }); continue; }
+        b.life = 0; if (b.type === 'mg') hurt(hit, b.dmg, b.from, b.x - sx * 3, b.z - cz * 3, 'mg'); else if (b.type === 'ice') { hurt(hit, b.dmg, b.from, b.x - sx * 3, b.z - cz * 3, 'ice'); if (hit.inv <= 0) { hit.slow = Math.max(hit.slow, b.p.slow); hit.ice = b.p.slow; } ev('shatter', { x: b.x, y: b.y, z: b.z }); } else if (b.type === 'disc') { hurt(hit, b.dmg, b.from, b.x - sx * 3, b.z - cz * 3, 'disc'); spinOut(hit, b.p.spin); } else explode(b.x, b.y, b.z, b.p.splash, b.dmg, b.from, { knock: b.p.knock || 6, spin: b.p.spin, up: b.type === 'missile' ? 6 : 4, kind: b.type });
+      } else if (wall && b.type === 'disc' && b.left-- > 0) { const sd = Math.sign(tmp3.d), nx = -tmp3.tz * sd, nz = tmp3.tx * sd, vn = sx * nx + cz * nz; if (vn > 0) b.a = Math.atan2(sx - 2 * vn * nx, cz - 2 * vn * nz); b.x -= nx * 1.4; b.z -= nz * 1.4; ev('ping', { x: b.x, y: b.y, z: b.z, big: 1 }); }
+      else if (wall) { b.life = 0; if (b.type === 'mg' || b.type === 'ice' || b.type === 'disc') ev('ping', { x: b.x, y: b.y, z: b.z }); else explode(b.x, b.y, b.z, b.p.splash, b.dmg, b.from, { knock: 6, kind: b.type }); }
+      else if (b.life <= 0 && (b.type === 'cannon' || b.type === 'missile')) explode(b.x, b.y, b.z, b.p.splash, b.dmg, b.from, { knock: 6, kind: b.type });
+    }
+    S.shots = S.shots.filter(b => b.life > 0);
+  }
+
+  function stepTraps(dt) {
+    for (const t of S.traps) {
+      if (t.fly > 0) { t.fly -= dt; if (t.fly <= 0) ev('trapLand', { trap: t }); continue; }
+      t.age += dt; t.life -= dt;
+      for (const c of S.cars) {
+        if (t.life <= 0) break; if (c.dead || c.done || c.inv > 0 || c.y - t.y > 1.3 || (c === t.from && t.age < 2)) continue; if (t.last === c && t.age - t.lastT < 2) continue;
+        const q = Math.hypot(c.x - t.x, c.z - t.z); if (q > t.r + (t.type === 'mine' ? .8 : 0)) continue; const W = c.sp;
+        if (t.type === 'mine') { t.life = 0; explode(t.x, t.y + .5, t.z, 6, t.p.dmg, t.from, { knock: 7, up: 11, spin: .8, kind: 'mine', self: c === t.from }); break; }
+        if (c.shield > 0 || W.floats) continue; if (t.type === 'oil' && W.noOil) continue;
+        t.last = c; t.lastT = t.age; if (--t.uses <= 0) t.life = Math.min(t.life, .4);
+        if (t.type === 'oil') spinOut(c, t.p.spin); if (t.type === 'nail') { c.slow = Math.max(c.slow, t.p.slow); hurt(c, t.p.dmg, t.from, t.x, t.z, 'nail'); } if (t.type === 'glue') c.stick = t.p.stick; t.from.gauge = Math.min(1, t.from.gauge + .08); ev('trapHit', { c, trap: t });
+      }
+    }
+    S.traps = S.traps.filter(t => t.life > 0);
+  }
+
+  S.step = (dt, input) => {
+    const me = S.me;
+    if (S.state === 'count') {
+      const a = Math.ceil(S.count); S.count -= dt; const b = Math.ceil(S.count); if (b < a && b > 0 && b <= 3) ev('count', { n: b });
+      if (input && !me.ai) { if (input.gas && me.start < 0) me.start = S.count; if (!input.gas) me.start = -1; }
+      for (const c of S.cars) { c.px = c.x; c.pz = c.z; c.py = c.y; c.pyaw = c.yaw; }
+      if (S.count <= 0) { S.state = 'race'; ev('go', {}); if (me.start > .05 && me.start < .75) { me.boost = 1.2; me.boostMul = 1.35; ev('mini', { c: me, lv: 3, start: 1 }); } for (const c of S.cars) if (c.ai && rnd() < level.aim * .5) { c.boost = .7; c.boostMul = 1.25; } }
+      return;
+    }
+    S.time += dt;
+    for (const c of S.cars) stepCar(c, c.ai || c.done ? think(c, dt) : input || OFF, dt);
+    collide(dt); stepShots(dt); stepTraps(dt); for (const k of S.crates) if (k.off > 0) k.off -= dt;
+    S.order.sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.prog - a.prog)); S.order.forEach((c, k) => { c.rank = k + 1; });
+    if (S.state === 'race' && S.cars.every(c => c.done)) S.state = 'done';
+  };
+  S.results = () => S.order.map(c => { const left = laps * T.L - c.prog; return { c, rank: c.rank, time: c.done || S.time + left / (c.sp.top * .88), est: !c.done, best: c.best, kills: c.kills, wrecks: c.wrecks, dealt: c.dealt }; });
+  return S;
+}

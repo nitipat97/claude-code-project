@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>อู่ซิ่งยิงแหลก</title>
+<meta name="claude:search" content="เกมแข่งรถติดอาวุธ 3D ภาษาไทย ออกแบบรถเองทีละท่อน เลือกหัว เก๋ง ท้าย ล้อหน้า ล้อหลัง ติดปืนและกับดักได้ 8 จุด เลือกพลังพิเศษ แล้วลงแข่ง 4 สนาม มหานครนีออน สะพานอันดามัน งานวัดคืนเพ็ญ เหมืองลาวา เล่นได้ทั้งคอมและมือถือ">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffc400">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=K2D:ital,wght@0,500;0,700;1,800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body data-screen="load">
+<canvas id="view" aria-label="ภาพเกม"></canvas>
+
+<section id="garage" aria-label="อู่แต่งรถ">
+  <header class="g-top">
+    <h1 class="logo">อู่ซิ่งยิงแหลก</h1>
+    <div class="bays" role="group" aria-label="รถในอู่"></div>
+    <button class="round" id="g-opt" aria-label="ตั้งค่า"></button>
+  </header>
+  <div class="g-free"></div>
+  <div class="spots"></div>
+  <div class="spec">
+    <div class="bars"></div>
+    <div class="load"></div>
+  </div>
+  <div class="panel">
+    <div class="tabs" role="tablist" aria-label="หมวดของที่แต่งได้"></div>
+    <div class="pbody"></div>
+    <div class="go"><p class="warn" role="status"></p><button class="big" id="to-tracks">เลือกสนาม</button></div>
+  </div>
+</section>
+
+<section id="tracks" aria-label="เลือกสนาม">
+  <header class="t-top"><button class="back" id="t-back">กลับอู่</button><h2>เลือกสนาม</h2></header>
+  <div class="posters"></div>
+  <div class="t-foot">
+    <div class="seg" id="t-level" role="radiogroup" aria-label="ความโหดของคู่แข่ง"></div>
+    <button class="ghost" id="t-cup">แข่งถ้วย 4 สนาม</button>
+    <button class="big" id="t-go">ออกตัว</button>
+  </div>
+</section>
+
+<section id="hud" aria-label="หน้าจอแข่ง">
+  <div class="h-rank"><b id="h-pos">1</b><span id="h-of">/6</span></div>
+  <div class="h-lap"><span id="h-lap"></span><span id="h-time"></span></div>
+  <canvas id="h-map" width="260" height="260" aria-hidden="true"></canvas>
+  <button class="round" id="h-pause" aria-label="พักเกม"></button>
+  <div class="h-feed" aria-live="polite"></div>
+  <div class="h-tags" aria-hidden="true"></div>
+  <div class="h-hits" aria-hidden="true"></div>
+  <div class="h-count" aria-live="assertive"></div>
+  <div class="h-toast" role="status"></div>
+  <div class="h-lock">จรวดกำลังตามมา</div>
+  <div class="h-wrong">ผิดทาง กลับรถ</div>
+  <div class="h-dock">
+    <div class="h-guns"></div>
+    <div class="h-hp"><i></i><span></span></div>
+  </div>
+  <div class="h-speed"><b>0</b> กม./ชม.</div>
+  <div class="stick"><div class="knob"><i></i></div></div>
+  <div class="acts">
+    <button data-act="drift" class="act a-drift"><span class="ic"></span><em>ดริฟต์</em><kbd>Space</kbd></button>
+    <button data-act="trap" class="act a-trap"><span class="ic"></span><em>กับดัก</em><kbd>K</kbd></button>
+    <button data-act="power" class="act a-power"><span class="ic"></span><em></em><kbd>L</kbd></button>
+    <button data-act="fire" class="act a-fire"><span class="ic"></span><em>ยิง</em><kbd>J</kbd></button>
+  </div>
+</section>
+
+<section id="result" aria-label="ผลการแข่ง"><div class="sheet"><h2></h2><p class="r-sub"></p><div class="r-table"></div><div class="r-btn"></div></div></section>
+
+<div id="pause" role="dialog" aria-modal="true" aria-label="พักเกม"><div class="sheet"></div></div>
+<div id="load" role="status"><div class="l-img"></div><p></p><div class="l-bar"><i></i></div></div>
+<noscript>เกมนี้ต้องเปิด JavaScript ในเบราว์เซอร์ก่อนถึงจะเล่นได้</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
