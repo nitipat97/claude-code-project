@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>อู่ซิ่งยิงแหลก</title>
-<meta name="claude:search" content="เกมแข่งรถติดอาวุธ 3D ภาษาไทย ออกแบบรถเองทีละท่อน เลือกหัว เก๋ง ท้าย ล้อหน้า ล้อหลัง ติดปืนและกับดักได้ 8 จุด เลือกพลังพิเศษ แล้วลงแข่ง 4 สนาม มหานครนีออน สะพานอันดามัน งานวัดคืนเพ็ญ เหมืองลาวา เล่นได้ทั้งคอมและมือถือ">
+<meta name="claude:search" content="เกมแข่งรถติดอาวุธ 3D ภาษาไทย ออกแบบรถเองทีละท่อน เลือกหัว เก๋ง ท้าย ล้อหน้า ล้อหลัง ติดปืนและกับดักได้ 8 จุด เลือกพลังพิเศษ แล้วลงแข่ง 4 สนาม มหานครนีออน สะพานอันดามัน งานวัดคืนเพ็ญ เหมืองลาวา แข่งกับคอมหรือตั้งห้องแข่งออนไลน์กับเพื่อนได้ 6 คน เล่นได้ทั้งคอมและมือถือ">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffc400">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,7 +30,7 @@
   <div class="panel">
     <div class="tabs" role="tablist" aria-label="หมวดของที่แต่งได้"></div>
     <div class="pbody"></div>
-    <div class="go"><p class="warn" role="status"></p><button class="big" id="to-tracks">เลือกสนาม</button></div>
+    <div class="go"><p class="warn" role="status"></p><div class="go-row"><button class="big" id="to-tracks">เลือกสนาม</button><button class="big alt" id="to-online">เล่นกับเพื่อน<i hidden></i></button></div></div>
   </div>
 </section>
 
@@ -42,6 +42,11 @@
     <button class="ghost" id="t-cup">แข่งถ้วย 4 สนาม</button>
     <button class="big" id="t-go">ออกตัว</button>
   </div>
+</section>
+
+<section id="online" aria-label="เล่นกับเพื่อน">
+  <header class="o-top t-top"><button class="back" id="o-back">กลับอู่</button><h2>เล่นกับเพื่อน</h2></header>
+  <div class="o-body"></div>
 </section>
 
 <section id="hud" aria-label="หน้าจอแข่ง">
