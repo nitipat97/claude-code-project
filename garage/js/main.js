@@ -17,7 +17,7 @@ const nextFrame = () => new Promise(r => { let d = 0; const f = () => { if (!d) 
 
 let V, garage, UI, RV = null, screen = 'load', cup = null, busy = false, free = { x: 0, y: 0, w: 1, h: 1 };
 const X = {
-  G, save, look: (y, p) => garage?.look(y, p), changed: w => { save(); garage.set(G.cars[G.cur], w); }, demo: id => { A.play({ over: 'over', nitro: 'boost', shield: 'shield', slam: 'slam', warp: 'warp', emp: 'emp' }[id]); if (id === 'over') garage.open = 1.6; }, start: () => startRace(), opts: () => { A.sfx = G.opts.sfx; A.music = G.opts.music; A.sync(); setAuto(!!G.opts.auto); if (V && V.q !== G.opts.q) { V.setQ(G.opts.q); if (screen === 'garage' || screen === 'tracks') showGarage(); } save(); },
+  G, save, look: (y, p) => garage?.look(y, p), changed: w => { save(); garage.set(G.cars[G.cur], w); }, demo: id => { A.skill(id); if (id === 'slam') setTimeout(() => A.play('slam'), 850); garage.demo(id); }, start: () => startRace(), opts: () => { A.sfx = G.opts.sfx; A.music = G.opts.music; A.sync(); setAuto(!!G.opts.auto); if (V && V.q !== G.opts.q) { V.setQ(G.opts.q); if (screen === 'garage' || screen === 'tracks') showGarage(); } save(); },
 };
 const showGarage = () => V.show(garage.sc, { flat: true, bloom: [.12, .3, 1.6], vig: 0 });
 const measure = () => { const r = $('.g-free').getBoundingClientRect(); free = r.width > 20 && r.height > 20 ? { x: r.left, y: r.top, w: r.width, h: r.height } : { x: 0, y: 0, w: innerWidth, h: innerHeight }; };

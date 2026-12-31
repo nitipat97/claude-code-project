@@ -10,20 +10,21 @@ const wrapA = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; re
 export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
   let r = seed >>> 0 || 1; const rnd = () => { r = (r + 0x6D2B79F5) | 0; let t = Math.imul(r ^ (r >>> 15), 1 | r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   let uid = 1; const tmp = {}, tmp2 = {}, tmp3 = {};
-  const S = { T, laps, level, time: 0, count: 3.8, state: 'count', cars: [], shots: [], traps: [], events: [], crates: T.crates.map(c => ({ ...c, ...pick3(T.at(c.s, c.d, tmp)), off: 0 })), order: [], finished: 0 };
+  const S = { T, laps, level, time: 0, count: 3.8, state: 'count', cars: [], shots: [], traps: [], fields: [], tstop: 0, tby: null, events: [], crates: T.crates.map(c => ({ ...c, ...pick3(T.at(c.s, c.d, tmp)), off: 0 })), order: [], finished: 0 };
   function pick3(o) { return { x: o.x, y: o.y, z: o.z }; }
   const ev = (t, o) => S.events.push(Object.assign({ t }, o));
 
   entries.forEach((e, k) => {
     const sp = specOf(e.design), s = -7 - k * 6.2, d = k % 2 ? 4.4 : -4.4, p = T.at(s, d, tmp);
     const c = { id: k, name: e.name, ai: !!e.ai, human: !e.ai, skill: e.skill || 1, aggro: e.aggro || 1, lineOff: e.line || 0, design: e.design, sp, x: p.x, y: p.y, z: p.z, yaw: p.yaw, vx: 0, vz: 0, vy: 0, vf: 0, vl: 0, i: p.i, s: T.wrapS(s), d, prog: s, ground: true, air: 0,
-      steer: 0, drift: 0, charge: 0, boost: 0, boostMul: 1.3, ram: 0, spin: 0, slow: 0, stick: 0, emp: 0, burn: 0, burnBy: null, shield: 0, over: 0, slam: 0, inv: 0, dead: 0, hp: sp.hp, power: byId(POWERS, e.design.power), gauge: .45, kills: 0, wrecks: 0, dealt: 0, lap: 0, lapT: 0, best: 0, done: 0, rank: k + 1, wrong: 0, roll: 0, pitch: 0, rough: false, lock: 0, stuck: 0, blade: {}, start: -1,
+      steer: 0, drift: 0, charge: 0, boost: 0, boostMul: 1.3, ram: 0, spin: 0, slow: 0, stick: 0, emp: 0, burn: 0, burnBy: null, shield: 0, over: 0, slam: 0, train: 0, wings: 0, yak: 0, yakT: 0, drone: 0, droneT: 0, heal: 0, tstop: 0, rain: 0, rainT: 0, inv: 0, dead: 0, hp: sp.hp, power: byId(POWERS, e.design.power), gauge: .45, kills: 0, wrecks: 0, dealt: 0, lap: 0, lapT: 0, best: 0, done: 0, rank: k + 1, wrong: 0, roll: 0, pitch: 0, rough: false, lock: 0, stuck: 0, blade: {}, start: -1,
       w: SLOTS.map(q => ({ slot: q.id, part: partOf(e.design.slots[q.id]), cd: 0, re: 0, idle: 0, n: 0, ang: AIM[q.id] })).filter(w => w.part), sides: {}, ai_: { off: 0, t: rnd() * 2, trap: 1 + rnd() * 3, fire: 0, pow: 2 + rnd() * 4, blind: new Set(), seen: new Set() }, px: p.x, py: p.y, pz: p.z, pyaw: p.yaw };
     for (const w of c.w) { c.sides[w.slot] = w.part.id; w.n = w.part.mag || 0; }
     S.cars.push(c); S.order.push(c);
   });
   S.me = S.cars.find(c => c.human) || S.cars[0];
 
+  const bare = o => !o.dead && !o.done && o.inv <= 0 && o.shield <= 0; // ไม่มีอะไรกันอยู่
   const mount = (c, slot, fwd = 0) => { const m = c.sp.slots[slot], sy = Math.sin(c.yaw), cy = Math.cos(c.yaw); return { x: c.x + m[0] * cy + (m[2] + fwd) * sy, y: c.y + m[1] + .35, z: c.z - m[0] * sy + (m[2] + fwd) * cy }; };
 
   function findTarget(c, base, cone, range) {
@@ -46,7 +47,7 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
   function hurt(c, dmg, from, fx, fz, kind) {
     if (c.dead || c.done || c.inv > 0 || S.state !== 'race') return 0;
     if (c.shield > 0) { ev('block', { c }); return 0; }
-    dmg *= armored(c, fx, fz);
+    dmg *= armored(c, fx, fz) * (c.yak > 0 ? .4 : 1);
     if (from && from.ai && c.human) dmg *= .55 + level.aim * .35;
     c.hp -= dmg;
     if (from && from !== c) { from.dealt += dmg; from.gauge = Math.min(1, from.gauge + dmg * .005); }
@@ -55,7 +56,7 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
     return dmg;
   }
   function wreck(c, from) {
-    c.hp = 0; c.dead = 2.5; c.wrecks++; c.drift = c.charge = c.boost = c.spin = c.burn = c.over = c.slow = c.stick = c.emp = 0; c.slam = 0;
+    c.hp = 0; c.dead = 2.5; c.wrecks++; c.drift = c.charge = c.boost = c.spin = c.burn = c.over = c.slow = c.stick = c.emp = 0; c.slam = c.train = c.wings = c.yak = c.drone = c.heal = c.tstop = c.rain = 0;
     if (from) { from.kills++; from.gauge = Math.min(1, from.gauge + .25); }
     ev('wreck', { c, from, x: c.x, y: c.y, z: c.z });
   }
@@ -63,10 +64,11 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
     const p = T.at(c.s, clamp(c.d, -5, 5), tmp); Object.assign(c, { x: p.x, y: p.y + .1, z: p.z, yaw: p.yaw, vy: 0, i: p.i, dead: 0, hp: c.sp.hp, inv: 2.4, ground: true, stuck: 0 });
     const v = c.sp.top * .45; c.vx = p.tx * v; c.vz = p.tz * v; c.px = c.x; c.py = c.y; c.pz = c.z; c.pyaw = c.yaw; ev('respawn', { c });
   }
+  S.usePower = usePower;
   S.reset = c => { if (!c.dead && !c.done && S.state === 'race') { const h = c.hp; respawn(c); c.hp = h; c.inv = 1; c.vx *= .3; c.vz *= .3; } };
 
   function knock(c, x, z, power, up) { const dx = c.x - x, dz = c.z - z, q = Math.hypot(dx, dz) || 1, k = power / c.sp.mass; c.vx += dx / q * k; c.vz += dz / q * k; if (up) { c.vy = Math.max(c.vy, up / Math.sqrt(c.sp.mass)); c.ground = false; } }
-  function spinOut(c, t) { if (c.shield > 0 || c.inv > 0 || c.dead || c.done) return; c.spin = Math.max(c.spin, t); c.drift = 0; c.charge = 0; c.boost = 0; ev('spin', { c }); }
+  function spinOut(c, t) { if (c.shield > 0 || c.yak > 0 || c.inv > 0 || c.dead || c.done) return; c.spin = Math.max(c.spin, t); c.drift = 0; c.charge = 0; c.boost = 0; ev('spin', { c }); }
   function explode(x, y, z, R, dmg, from, o = {}) {
     ev('boom', { x, y, z, r: R, kind: o.kind });
     for (const c of S.cars) { if (c.dead || (c === from && !o.self)) continue; const q = Math.hypot(c.x - x, c.z - z); if (q > R + 1.2 || Math.abs(c.y - y) > 6) continue; const f = 1 - .5 * clamp(q / R, 0, 1); if (c.inv <= 0 && c.shield <= 0 && !c.done) { knock(c, x, z, (o.knock || 6) * f, o.up || 0); if (o.spin && f > .55) spinOut(c, o.spin); } hurt(c, dmg * f, from, x, z, o.kind); }
@@ -122,7 +124,57 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
     if (id === 'shield') c.shield = 5;
     if (id === 'slam') { c.vy = 16.5; c.ground = false; c.slam = 1; c.inv = Math.max(c.inv, .5); }
     if (id === 'warp') { const p = T.at(c.s + 55, clamp(c.d, -T.hw[c.i] + 2, T.hw[c.i] - 2), tmp), da = p.yaw - Math.atan2(T.tx[c.i], T.tz[c.i]), v = Math.max(c.vf, c.sp.top * .9), ox = c.x, oy = c.y, oz = c.z; c.x = p.x; c.y = p.y + .2; c.z = p.z; c.yaw = wrapA(c.yaw + da) * .3 + p.yaw * .7; if (Math.abs(wrapA(c.yaw - p.yaw)) > .5) c.yaw = p.yaw; c.vx = Math.sin(c.yaw) * v; c.vz = Math.cos(c.yaw) * v; c.i = p.i; c.prog += 55; c.s = T.wrapS(c.s + 55); c.boost = Math.max(c.boost, .7); c.boostMul = 1.3; c.inv = Math.max(c.inv, .6); c.px = c.x; c.py = c.y; c.pz = c.z; c.pyaw = c.yaw; ev('warp', { c, ox, oy, oz }); }
-    if (id === 'emp') { ev('emp', { c }); for (const o of S.cars) if (o !== c && !o.dead && !o.done && o.shield <= 0 && o.inv <= 0 && Math.abs(o.prog - c.prog) < 60) { o.emp = 3; o.boost = 0; o.over = 0; hurt(o, 6, c, c.x, c.z, 'emp'); } }
+    if (id === 'emp') { ev('emp', { c }); for (const o of S.cars) if (o !== c && !o.dead && !o.done && o.shield <= 0 && o.inv <= 0 && Math.abs(o.prog - c.prog) < 60) { o.emp = 3; o.boost = 0; o.over = 0; ev('zap', { c, o }); hurt(o, 6, c, c.x, c.z, 'emp'); } }
+    if (id === 'meteor') { c.rain = 8; c.rainT = .25; }
+    if (id === 'naga') { c.boost = Math.max(c.boost, 1.1); c.boostMul = Math.max(1.25, c.boostMul); field(c, { type: 'naga', s: c.s + 5, s0: c.s + 2, d: c.d, v0: Math.max(c.vf, 34) + 16, v: 0, life: 3.4 }); }
+    if (id === 'train') { c.train = 3; c.ram = 3; c.inv = Math.max(c.inv, 3.3); c.slow = c.stick = c.burn = 0; }
+    if (id === 'wings') { c.wings = 4.5; c.vy = 13; c.ground = false; c.slow = c.stick = 0; }
+    if (id === 'yak') { c.yak = 5.5; c.yakT = .55; }
+    if (id === 'drone') { c.drone = 8; c.droneT = .5; }
+    if (id === 'lotus') { c.heal = 2.5; c.boost = Math.max(c.boost, 1.3); c.boostMul = Math.max(1.28, c.boostMul); for (const w of c.w) { w.n = w.part.mag || 0; w.re = 0; } }
+    if (id === 'hole') { const o = ahead(c, 130), s = o ? o.s + 20 + o.vf * .55 : c.s - 20; field(c, { type: 'hole', s, d: o ? clamp(o.d * .5, -5, 5) : 0, v: 0, life: 4.2, r: 24 }); }
+    if (id === 'storm') field(c, { type: 'storm', s: c.s + (ahead(c, 130) ? 12 : -9), d: c.d, v: ahead(c, 130) ? Math.max(c.vf, 20) + 8 : 6, life: 6, r: 5.6 });
+    if (id === 'time') { S.tstop = 2.2; S.tby = c; c.boost = Math.max(c.boost, 1.4); c.boostMul = Math.max(1.2, c.boostMul); for (const o of S.cars) if (o !== c && bare(o) && Math.abs(o.prog - c.prog) < 110) { o.tstop = 2.2; ev('frozen', { c: o, from: c }); } }
+  }
+  const ahead = (c, range) => { let best = null, bq = range; for (const o of S.cars) { const q = o.prog - c.prog; if (o !== c && !o.dead && !o.done && q > 3 && q < bq) { bq = q; best = o; } } return best; };
+  // ---------- ท่าที่ปล่อยออกไปวิ่งเองในสนาม ----------
+  function field(c, o) { const q = T.at(o.s, o.d, tmp), f = { id: uid++, from: c, age: 0, hit: new Map(), x: q.x, y: q.y, z: q.z, yaw: q.yaw, ...o, s: T.wrapS(o.s) }; f.px = f.x; f.py = f.y; f.pz = f.z; S.fields.push(f); ev('field', { f, c }); return f; }
+  const gap = (a, b) => { let q = a - b; if (q > T.L / 2) q -= T.L; else if (q < -T.L / 2) q += T.L; return q; };
+  function stepFields(dt) {
+    if (S.tstop > 0) S.tstop = Math.max(0, S.tstop - dt);
+    for (const c of S.cars) {
+      if (c.dead || c.done) continue;
+      if (c.rain > 0 && (c.rainT -= dt) <= 0) { // อุกกาบาตเล็งตำแหน่งที่คันเป้าหมายกำลังจะไปถึง
+        c.rainT = .27; const L = S.cars.filter(o => o !== c && !o.dead && !o.done && Math.abs(o.prog - c.prog) < 130).sort((a, b) => (a.prog > c.prog ? a.prog - c.prog : 200 + c.prog - a.prog) - (b.prog > c.prog ? b.prog - c.prog : 200 + c.prog - b.prog)), o = L.length ? L[c.rain % Math.min(3, L.length)] : null, s = o ? o.s + o.vf * .95 : c.s + 40 + rnd() * 50, d = (o ? o.d : 0) + (rnd() - .5) * 7;
+        c.rain--; field(c, { type: 'meteor', s, d: clamp(d, -9, 9), v: 0, life: .95, r: 6.4 });
+      }
+      if (c.yak > 0 && (c.yakT -= dt) <= 0) { let o = null, bq = 13.5; for (const e of S.cars) { const q = Math.hypot(e.x - c.x, e.z - c.z); if (e !== c && bare(e) && q < bq && Math.abs(e.y - c.y) < 6) { bq = q; o = e; } } c.yakT = o ? .85 : .12; if (o) { ev('yakHit', { c, o }); hurt(o, 17, c, c.x, c.z, 'yak'); if (!o.dead) { knock(o, c.x, c.z, 12, 7); spinOut(o, .6); } } }
+      if (c.drone > 0 && (c.droneT -= dt) <= 0) {
+        c.droneT = .3; const b = S.shots.find(b => b.from !== c && b.type !== 'mg' && b.life > 0 && Math.hypot(b.x - c.x, b.z - c.z) < 13);
+        if (b) { b.life = 0; ev('drone', { c, x: b.x, y: b.y, z: b.z, kill: 1 }); } else { const o = findTarget(c, 0, PI, 42); if (o) { c.droneT = .5; ev('drone', { c, x: o.x, y: o.y + 1, z: o.z }); hurt(o, 6, c, c.x, c.z, 'drone'); } }
+      }
+    }
+    for (const f of S.fields) {
+      f.age += dt; f.life -= dt; f.px = f.x; f.py = f.y; f.pz = f.z; const once = (o, again = 99) => { const t = f.hit.get(o.id); if (t !== undefined && f.age - t < again) return false; f.hit.set(o.id, f.age); return true; };
+      if (f.type === 'naga' || f.type === 'storm') {
+        let o = null, bq = f.type === 'naga' ? 60 : 150; for (const e of S.cars) { const q = gap(e.s, f.s); if (e !== f.from && !e.dead && !e.done && q > -4 && q < bq && !f.hit.has(e.id)) { bq = q; o = e; } }
+        if (f.type === 'naga') f.v = f.v0 + 38 * clamp(f.age * 1.1 - .3, 0, 1);
+        if (f.type === 'storm') { const want = o ? Math.max(o.vf, 20) + 15 : 6; f.v += (want - f.v) * Math.min(1, dt * 2); }
+        const i = T.at(f.s, 0, tmp).i, W = T.hw[i] - 1; f.d += clamp((o ? o.d : T.line[i] * .6) - f.d, -dt * 13, dt * 13); f.d = clamp(f.d, -W, W); f.s = T.wrapS(f.s + f.v * dt); const q = T.at(f.s, f.d + (f.type === 'storm' ? Math.sin(f.age * 3.1) * 2 : 0), tmp); f.x = q.x; f.y = q.y; f.z = q.z; f.yaw = q.yaw;
+        for (const e of S.cars) { if (e === f.from || !bare(e) || e.y - f.y > (f.type === 'naga' ? 3 : 9)) continue;
+          if (f.type === 'naga') { const g = gap(e.s, f.s); if (g > 3.5 || g < -7 || Math.abs(e.d - f.d) > 3.7 || !once(e)) continue; hurt(e, 25, f.from, f.x, f.z, 'naga'); ev('fieldHit', { f, c: e }); if (!e.dead) { knock(e, f.x - Math.sin(f.yaw) * 3, f.z - Math.cos(f.yaw) * 3, 10, 10); spinOut(e, .9); } }
+          else if (Math.hypot(e.x - f.x, e.z - f.z) < f.r && once(e, 2.6)) { hurt(e, 14, f.from, f.x, f.z, 'storm'); ev('fieldHit', { f, c: e }); if (!e.dead) { knock(e, f.x, f.z, 5, 15); spinOut(e, 1.15); } } }
+      } else if (f.type === 'hole') {
+        for (const e of S.cars) { if (e === f.from || !bare(e) || f.hit.has(e.id)) continue; const dx = f.x - e.x, dz = f.z - e.z, q = Math.hypot(dx, dz) || .1; if (q > f.r || Math.abs(e.y - f.y) > 7) continue; const k = (18 + 50 * (1 - q / f.r)) * Math.min(1, f.age * 3) * dt; e.vx += dx / q * k; e.vz += dz / q * k; if (q < 4.6 && once(e)) { hurt(e, 20, f.from, f.x, f.z, 'hole'); ev('fieldHit', { f, c: e }); if (!e.dead) { e.vx *= .35; e.vz *= .35; knock(e, f.x - Math.sin(f.yaw) * 4, f.z - Math.cos(f.yaw) * 4, 9, 11); spinOut(e, 1.1); } } }
+      } else if (f.type === 'meteor' && f.life <= 0) explode(f.x, f.y + .4, f.z, f.r, 19, f.from, { knock: 7, up: 8, spin: .7, kind: 'meteor' });
+      if (f.life <= 0) ev('fieldEnd', { f });
+    }
+    S.fields = S.fields.filter(f => f.life > 0);
+  }
+  // รถไฟแสง: ตรึงรถไว้กับรางกลางไลน์แข่ง
+  function rail(c, dt) {
+    const v = c.sp.top * 1.2 * (c.ai ? Math.min(1, level.speed * c.skill) : 1), s = c.s + v * dt, i = T.at(s, 0, tmp).i, W = T.hw[i] - 2.5; c.d += clamp(clamp(T.line[i] * .8, -W, W) - c.d, -dt * 9, dt * 9); const p = T.at(s, c.d, tmp);
+    Object.assign(c, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, vx: p.tx * v, vz: p.tz * v, vy: 0, vf: v, vl: 0, s: T.wrapS(s), i: p.i, prog: c.prog + v * dt, ground: true, air: 0, rough: false, wall: 0, wrong: 0, drift: 0, charge: 0, spin: 0, steer: c.steer * .9 });
   }
 
   // ---------- AI ----------
@@ -132,6 +184,7 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
     const look = 9 + c.vf * .4, q = T.at(c.s + look, 0, tmp2), lim = q.hw - 2.2; A.t -= dt; if (A.t < 0) { A.t = 1.5 + rnd() * 2.5; A.off = (rnd() - .5) * 5 + c.lineOff * 5; }
     let want = T.line[q.i] * .9 + A.off, avoid = 0;
     for (const t of S.traps) { let ds = t.s - c.s; if (ds < -T.L / 2) ds += T.L; if (ds < 1 || ds > 34) continue; if (!A.seen.has(t.id)) { A.seen.add(t.id); if (rnd() > .5 + level.aim * .42 || t.from === c) A.blind.add(t.id); } if (A.blind.has(t.id) && t.from !== c) continue; const dd = want - t.d, need = t.r + 2.4; if (Math.abs(dd) < need) { want = t.d + (dd >= 0 ? need : -need); if (Math.abs(want) > lim) want = t.d - Math.sign(want) * need; } }
+    for (const f of S.fields) { if (f.from === c || f.type === 'naga') continue; const q = gap(f.s, c.s), need = f.type === 'meteor' ? 5.5 : 8; if (q < 1 || q > 40 || (c.id + f.id) % 5 > 1 + level.aim * 2.5) continue; const dd = want - f.d; if (Math.abs(dd) < need) { want = f.d + (dd >= 0 ? need : -need); if (Math.abs(want) > lim) want = f.d - Math.sign(want) * need; } }
     if (c.hp < c.sp.hp * .6 || c.w.some(w => w.re > 1.5)) { let bb = 1e9, bd = null; for (const k of S.crates) { if (k.off > 0) continue; let ds = k.s - c.s; if (ds < -T.L / 2) ds += T.L; if (ds < 4 || ds > 42) continue; if (c.hp < c.sp.hp * .6 !== (k.kind === 'fix')) continue; const v = Math.abs(k.d - c.d); if (v < bb && v < ds * .4) { bb = v; bd = k.d; } } if (bd !== null) want = bd; }
     for (const o of S.cars) { if (o === c || o.dead) continue; let ds = o.prog - c.prog; if (ds > 1 && ds < 16 && Math.abs(o.d - c.d) < 3.2 && c.vf > o.vf - 1 && c.w.every(w => w.part.id !== 'blade')) want = o.d + (c.d >= o.d ? 4.4 : -4.4); }
     want = clamp(want, -lim, lim);
@@ -143,7 +196,7 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
     A.fire -= dt; if (A.fire < -(.5 + level.aim * 1.4) * c.aggro) A.fire = (1.7 - level.aim) * (.5 + rnd() * .9);
     if (S.time > level.wait && A.fire < 0) for (const w of c.w) if (w.part.type === 'gun' && loaded(w) && findTarget(c, AIM[w.slot], w.part.id === 'missile' ? PI : CONE[w.slot] * 1.4, w.part.range * .85)) { if (w.part.id === 'missile' && !TURRET[w.slot] && c.rank === 1) continue; I.fire = true; break; }
     A.trap -= dt; if (A.trap < 0 && S.time > 6) { const hasT = c.w.find(w => w.part.type === 'trap' && loaded(w)); if (hasT) { const f = hasT.slot === 'tail'; if (S.cars.some(o => o !== c && !o.dead && (f ? c.prog - o.prog > 5 && c.prog - o.prog < 45 : AIM[hasT.slot] === 0 ? o.prog - c.prog > 12 && o.prog - c.prog < 95 : Math.abs(o.prog - c.prog) < 7))) { I.trap = true; A.trap = (2.6 + rnd() * 4.5) / (.5 + level.aim * .6) / c.aggro; } } }
-    A.pow -= dt; if (c.gauge >= 1 && A.pow < 0 && S.time > 6) { const near = S.cars.filter(o => o !== c && !o.dead && Math.abs(o.prog - c.prog) < 30).length, id = c.power.id, straight = Math.abs(k) < .012; if (id === 'nitro' || id === 'warp' ? straight : id === 'slam' ? S.cars.some(o => o !== c && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 13) : near) { I.power = true; A.pow = 3 + rnd() * 6; } }
+    A.pow -= dt; if (c.gauge >= 1 && A.pow < 0 && S.time > 6) { const near = S.cars.filter(o => o !== c && !o.dead && Math.abs(o.prog - c.prog) < 30).length, id = c.power.id, straight = Math.abs(k) < .012; const inR = (a, b) => S.cars.some(o => o !== c && !o.dead && !o.done && o.prog - c.prog > a && o.prog - c.prog < b); if (id === 'nitro' || id === 'warp' || id === 'wings' ? straight : id === 'train' ? c.rank > 1 || S.time > 25 : id === 'naga' ? inR(8, 110) : id === 'meteor' ? inR(5, 120) || inR(-60, 0) : id === 'hole' || id === 'storm' ? inR(8, 110) || inR(-45, -6) : id === 'time' ? inR(3, 100) || inR(-60, 0) : id === 'yak' ? inR(-16, 16) : id === 'lotus' ? c.hp < c.sp.hp * .5 : id === 'slam' ? S.cars.some(o => o !== c && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 13) : near) { I.power = true; A.pow = 3 + rnd() * 6; } }
     return I;
   }
 
@@ -152,10 +205,13 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
   function stepCar(c, I, dt) {
     c.px = c.x; c.py = c.y; c.pz = c.z; c.pyaw = c.yaw;
     if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) respawn(c); return; }
-    const sp = c.sp; for (const k of ['boost', 'ram', 'spin', 'slow', 'stick', 'emp', 'burn', 'shield', 'over', 'inv', 'lock', 'ice']) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+    if (c.tstop > 0) { c.tstop = Math.max(0, c.tstop - dt); dt *= .42; }
+    const sp = c.sp; for (const k of ['train', 'wings', 'yak', 'drone', 'heal', 'boost', 'ram', 'spin', 'slow', 'stick', 'emp', 'burn', 'shield', 'over', 'inv', 'lock', 'ice']) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
     if (c.burn > 0) hurt(c, 4.5 * dt, c.burnBy, c.x, c.z, 'burn'); if (c.dead) return;
     if (S.state === 'race' && !c.done) { c.gauge = Math.min(1, c.gauge + dt / c.power.cd); }
+    if (c.heal > 0) { c.hp = Math.min(sp.hp, c.hp + sp.hp * .24 * dt); c.slow = c.stick = c.emp = c.burn = c.ice = 0; }
     if (c.spin > 0) I = OFF;
+    if (c.train > 0) rail(c, dt); else {
     c.steer += (I.steer - c.steer) * Math.min(1, dt * 11);
     const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw); let vf = c.vx * sy + c.vz * cy, vl = c.vx * cy - c.vz * sy; // vl + = ซ้าย
     // ดริฟต์
@@ -163,16 +219,16 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
     if (c.drift && (!I.drift || vf < 14 || (c.charge > .3 && I.steer * c.drift < -.95))) { const lv = c.charge > 2.5 ? 3 : c.charge > 1.45 ? 2 : c.charge > .65 ? 1 : 0; if (lv && !(vf < 14)) { c.boost = Math.max(c.boost, [0, .5, .95, 1.5][lv]); c.boostMul = Math.max(c.boost > 0 ? c.boostMul : 1, 1.24 + lv * .03); ev('mini', { c, lv }); c.gauge = Math.min(1, c.gauge + .04 * lv); } c.drift = 0; c.charge = 0; }
     if (c.drift && c.ground) { c.charge += dt * (.75 + .55 * Math.max(0, I.steer * c.drift)); c.gauge = Math.min(1, c.gauge + dt * .025); }
     const f = Math.min(1, Math.abs(vf) / 13) * Math.sign(vf || 1), hi = 1 - .16 * clamp((vf - 30) / 30, 0, 1);
-    let yr = c.drift ? -(c.drift * 1.28 + c.steer * .82) * sp.turn : -c.steer * 1.92 * sp.turn * hi; if (!c.ground) yr *= .45; if (c.stick > 0) yr *= .6; c.yaw = wrapA(c.yaw + yr * f * dt);
+    let yr = c.drift ? -(c.drift * 1.28 + c.steer * .82) * sp.turn : -c.steer * 1.92 * sp.turn * hi; if (!c.ground && c.wings <= 0) yr *= .45; if (c.stick > 0) yr *= .6; c.yaw = wrapA(c.yaw + yr * f * dt);
     // แรงขับ
-    let mul = 1; c.rough = Math.abs(c.d) > T.hw[c.i] + .4 && c.ground; if (c.rough) mul *= 1 - .46 * sp.rough; if (c.slow > 0) mul *= .7; if (c.stick > 0) mul *= .3; if (c.emp > 0) mul *= .74; if (c.over > 0) mul *= 1.06; if (c.drift) mul *= .965; if (c.boost > 0) mul *= c.stick > 0 ? 1.1 : c.boostMul; else c.boostMul = 1;
+    let mul = 1; c.rough = Math.abs(c.d) > T.hw[c.i] + .4 && c.ground; if (c.rough) mul *= 1 - .46 * sp.rough; if (c.slow > 0) mul *= .7; if (c.stick > 0) mul *= .3; if (c.emp > 0) mul *= .74; if (c.over > 0) mul *= 1.06; if (c.wings > 0) mul *= 1.36; if (c.drift) mul *= .965; if (c.boost > 0) mul *= c.stick > 0 ? 1.1 : c.boostMul; else c.boostMul = 1;
     if (c.ai && !c.done) mul *= level.speed * c.skill * (1 + clamp((S.me.prog - c.prog) / 220, -1, 1) * level.rubber) * (S.me.ai ? 1 : 1); if (c.done) mul *= .72;
     const top = sp.top * mul;
-    if (c.ground || c.boost > 0) {
+    if (c.ground || c.boost > 0 || c.wings > 0) {
       if (c.boost > 0) vf += (vf < top ? 78 : 0) * dt; else if (I.gas > 0 && vf < top) vf += sp.acc * 1.65 * (1 - vf / top) * I.gas * dt + 2.5 * dt;
       if (vf > top) vf += (top - vf) * Math.min(1, dt * (c.stick > 0 ? 6 : 1.7)); if (I.brake) vf -= (vf > 0 ? 58 : 16) * dt * (vf < -11 ? 0 : 1); if (!I.gas && !I.brake && c.boost <= 0) vf *= Math.exp(-dt * .75); if (c.spin > 0) vf *= Math.exp(-dt * 1.5);
     }
-    const grip = c.ground ? (c.drift ? 4.4 : c.spin > 0 ? 1.2 : 7.6) * sp.grip * (c.rough ? .8 : 1) : .25, keep = Math.exp(-grip * dt), lost = Math.abs(vl) * (1 - keep); vl *= keep; if (c.ground && vf > 5 && I.gas) vf += lost * .42 * Math.min(1, Math.abs(vl) / (vf + 1) * 2.5);
+    const grip = c.ground ? (c.drift ? 4.4 : c.spin > 0 ? 1.2 : 7.6) * sp.grip * (c.rough ? .8 : 1) : c.wings > 0 ? 5 : .25, keep = Math.exp(-grip * dt), lost = Math.abs(vl) * (1 - keep); vl *= keep; if (c.ground && vf > 5 && I.gas) vf += lost * .42 * Math.min(1, Math.abs(vl) / (vf + 1) * 2.5);
     c.vf = vf; c.vl = vl; const s2 = Math.sin(c.yaw), c2 = Math.cos(c.yaw); // หมุนเฉพาะหน้ารถ ความเร็วเดิมยังอยู่ จึงไถลได้
     const ox = sy * vf + cy * vl, oz = cy * vf - sy * vl; c.vx = ox; c.vz = oz; c.x += c.vx * dt; c.z += c.vz * dt; void s2; void c2;
     // สนาม กำแพง
@@ -185,21 +241,22 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
     let ds = tmp.s - c.s; if (ds > T.L / 2) ds -= T.L; else if (ds < -T.L / 2) ds += T.L; c.prog += ds; c.s = tmp.s; c.d = tmp.d; c.i = tmp.i;
     const dot = c.vx * tmp.tx + c.vz * tmp.tz; c.wrong = dot < -4 ? c.wrong + dt : 0;
     // พื้นและการลอยตัว
-    const gy = T.height(c.s, c.d), oy = c.y; c.vy -= G * dt; const ny = c.y + c.vy * dt;
-    if (ny <= gy || (c.ground && ny - gy < .42 && c.vy < 9)) {
+    const gy = T.height(c.s, c.d), oy = c.y; const fly = c.wings > .25; if (fly) c.vy = clamp((gy + 3.7 - c.y) * 4.5, -20, 16); else c.vy -= G * dt; const ny = c.y + c.vy * dt;
+    if (!fly && (ny <= gy || (c.ground && ny - gy < .42 && c.vy < 9))) {
       if (!c.ground && c.air > .28) { ev('land', { c, v: -c.vy }); }
-      if (c.slam && c.air > .3) { c.slam = 0; ev('slam', { c, x: c.x, y: gy, z: c.z }); for (const o of S.cars) if (o !== c && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 15 && Math.abs(o.y - gy) < 5 && o.shield <= 0 && o.inv <= 0 && !o.done) { knock(o, c.x, c.z, 13, 9); hurt(o, 24, c, c.x, c.z, 'slam'); spinOut(o, .7); } }
+      if (c.slam && c.air > .3) { c.slam = 0; c.boost = Math.max(c.boost, 1.2); c.boostMul = Math.max(1.28, c.boostMul); ev('slam', { c, x: c.x, y: gy, z: c.z }); for (const o of S.cars) if (o !== c && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 18 && Math.abs(o.y - gy) < 5 && o.shield <= 0 && o.inv <= 0 && !o.done) { knock(o, c.x, c.z, 13, 9); hurt(o, 30, c, c.x, c.z, 'slam'); spinOut(o, .7); } }
       c.y = gy; c.vy = c.ground ? clamp((gy - oy) / dt, -18, 14) : 0; c.ground = true; c.air = 0;
     } else { c.y = ny; if (ny - gy > .3) { c.ground = false; c.air += dt; } }
     if (c.ground) for (const b of T.boosts) { const q = c.s - b.s; if (q > 0 && q < b.len && Math.abs(c.d - b.lat) < b.hw + .8 && c.boost < .7) { c.boost = .95; c.boostMul = Math.max(1.32, c.boostMul); ev('boost', { c }); } }
+    }
     // อาวุธ
     for (const w of c.w) { if (w.cd > 0) w.cd -= dt; w.kick = Math.max(0, (w.kick || 0) - dt * 7); if (w.part.mag) { w.idle += dt; if (w.re > 0) { w.re -= dt; if (w.re <= 0) { w.re = 0; w.n = w.part.mag; ev('reloaded', { c, w }); } } else if (w.n < w.part.mag && w.idle > 2.6) { w.n = Math.min(w.part.mag, w.n + w.part.mag * dt / w.part.reload); } } if (TURRET[w.slot] && w.part.type === 'gun') { const t = findTarget(c, 0, PI, w.part.range), a = t ? wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.yaw) : 0; w.ang = wrapA(w.ang + clamp(wrapA(a - w.ang), -dt * 9, dt * 9)); w.tgt = t; } }
     if (S.state === 'race' && !c.done) {
       if (c.emp <= 0) { if (I.fire) for (const w of c.w) if (w.part.type === 'gun') { if (c.ai && !TURRET[w.slot] && w.part.id !== 'missile' && !findTarget(c, AIM[w.slot], CONE[w.slot] * 1.5, w.part.range)) continue; fireGun(c, w); } if (I.trap && !c.trapHeld) for (const w of c.w) if (w.part.type === 'trap') dropTrap(c, w); }
       c.trapHeld = I.trap && !c.ai; if (I.power) usePower(c);
-      for (const k of S.crates) if (k.off <= 0 && Math.abs(k.x - c.x) < 2.5 && Math.abs(k.z - c.z) < 2.5 && Math.abs(k.y - c.y) < 3) { k.off = 5; if (k.kind === 'fix') c.hp = Math.min(sp.hp, c.hp + sp.hp * .3); else { for (const w of c.w) if (w.part.mag) { w.n = w.part.mag; w.re = 0; } c.gauge = Math.min(1, c.gauge + .2); } ev('crate', { c, kind: k.kind, x: k.x, y: k.y + 1, z: k.z }); }
+      for (const k of S.crates) if (k.off <= 0 && Math.abs(k.x - c.x) < 2.5 && Math.abs(k.z - c.z) < 2.5 && Math.abs(k.y - c.y) < (c.wings > 0 ? 5 : 3)) { k.off = 5; if (k.kind === 'fix') c.hp = Math.min(sp.hp, c.hp + sp.hp * .3); else { for (const w of c.w) if (w.part.mag) { w.n = w.part.mag; w.re = 0; } c.gauge = Math.min(1, c.gauge + .2); } ev('crate', { c, kind: k.kind, x: k.x, y: k.y + 1, z: k.z }); }
       const lap = Math.floor(c.prog / T.L); c.lapT += dt;
-      if (lap > c.lap) { const t = c.lapT; c.lapT = 0; if (!c.best || t < c.best) c.best = t; c.lap = lap; if (lap >= laps) { c.done = S.time; c.rank = ++S.finished; c.shield = c.over = c.boost = 0; ev('finish', { c }); } else ev('lap', { c, lap, time: t }); }
+      if (lap > c.lap) { const t = c.lapT; c.lapT = 0; if (!c.best || t < c.best) c.best = t; c.lap = lap; if (lap >= laps) { c.done = S.time; c.rank = ++S.finished; c.shield = c.over = c.boost = c.train = c.wings = c.yak = c.drone = c.rain = 0; ev('finish', { c }); } else ev('lap', { c, lap, time: t }); }
     }
     // AI ติดขัดให้วางใหม่
     if (c.ai && S.state === 'race') { c.stuck = Math.abs(c.vf) < 4 && c.spin <= 0 && c.stick <= 0 ? c.stuck + dt : 0; if (c.stuck > 2.2 || c.wrong > 2.5) { c.wrong = 0; S.reset(c); } }
@@ -218,8 +275,9 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
     }
   }
 
-  function stepShots(dt) {
+  function stepShots(dt0) {
     for (const b of S.shots) {
+      const dt = S.tstop > 0 && b.from !== S.tby ? dt0 * .3 : dt0;
       b.life -= dt; b.px = b.x; b.py = b.y; b.pz = b.z;
       if (b.type === 'missile') {
         T.locate(b.x, b.z, b.i, tmp3); let ax = null, az; const t = b.tgt;
@@ -271,7 +329,7 @@ export function createRace({ track: T, entries, laps = 3, level, seed = 1 }) {
     }
     S.time += dt;
     for (const c of S.cars) stepCar(c, c.ai || c.done ? think(c, dt) : input || OFF, dt);
-    collide(dt); stepShots(dt); stepTraps(dt); for (const k of S.crates) if (k.off > 0) k.off -= dt;
+    collide(dt); stepShots(dt); stepTraps(dt); stepFields(dt); for (const k of S.crates) if (k.off > 0) k.off -= dt;
     S.order.sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.prog - a.prog)); S.order.forEach((c, k) => { c.rank = k + 1; });
     if (S.state === 'race' && S.cars.every(c => c.done)) S.state = 'done';
   };

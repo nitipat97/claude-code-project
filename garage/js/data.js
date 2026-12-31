@@ -75,13 +75,30 @@ export const PARTS = [
   { id: 'jet', type: 'passive', name: 'ไอพ่นเสริม', desc: 'เพิ่มความเร็วสูงสุดและอัตราเร่ง', weight: 2, top: .9, acc: 1.2 },
 ];
 
+// สายของสกิล และสกิลทั้งหมด: col/col2 = สีประจำท่า ใช้ทั้งออร่า ปุ่ม และป้ายชื่อท่า
+export const CATS = [
+  { id: 'atk', name: 'สายบุก', desc: 'ถล่มคันอื่นให้กระจุย' },
+  { id: 'run', name: 'สายซิ่ง', desc: 'พุ่งแซงแบบไม่มีใครขวางได้' },
+  { id: 'def', name: 'สายรับ', desc: 'โดนรุมก็ยังรอด' },
+  { id: 'wild', name: 'สายป่วน', desc: 'ทำให้ทั้งสนามวุ่น' },
+];
 export const POWERS = [
-  { id: 'over', name: 'แปลงร่าง', cd: 24, desc: 'กางเกราะ อาวุธขยายใหญ่ ยิงรัวเท่าตัวและกระสุนไม่หมด 6 วินาที' },
-  { id: 'nitro', name: 'ไนโตรคลั่ง', cd: 17, desc: 'พุ่งสุดแรง 2.8 วินาที ชนใครคนนั้นกระเด็น' },
-  { id: 'shield', name: 'โล่สะท้อน', cd: 20, desc: 'กันทุกอย่าง 5 วินาที กระสุนที่โดนจะเด้งกลับ' },
-  { id: 'slam', name: 'กระโดดทุ่ม', cd: 14, desc: 'ลอยข้ามกับดัก แล้วทุ่มลงมาเป็นคลื่นกระแทก' },
-  { id: 'warp', name: 'วาร์ป', cd: 18, desc: 'หายตัวไปโผล่ข้างหน้า 55 เมตรทันที' },
-  { id: 'emp', name: 'คลื่นตัดไฟ', cd: 22, desc: 'ทุกคันในระยะ 60 เมตรยิงไม่ได้และช้าลง 3 วินาที' },
+  { id: 'over', cat: 'atk', name: 'แปลงร่าง', cd: 24, col: '#ff8a1e', col2: '#ffe08a', desc: 'กางเกราะ อาวุธขยายใหญ่ ยิงรัวเท่าตัวและกระสุนไม่หมด 6 วินาที' },
+  { id: 'slam', cat: 'atk', name: 'กระโดดทุ่ม', cd: 12, col: '#ffb13b', col2: '#fff0c4', desc: 'ลอยข้ามกับดัก ทุ่มลงมาจนถนนแตกเป็นหนามหิน แล้วพุ่งต่อทันที' },
+  { id: 'meteor', cat: 'atk', name: 'ฝนดาวตก', cd: 22, col: '#ff4a1c', col2: '#ffc24a', desc: 'เรียกอุกกาบาต 8 ลูกถล่มใส่คันที่อยู่ใกล้ที่สุด หลบได้ถ้าเห็นวงแดงบนถนน' },
+  { id: 'naga', cat: 'atk', name: 'พญานาคไฟ', cd: 22, col: '#12c98a', col2: '#ffd24a', desc: 'พญานาคยักษ์พุ่งเลื้อยไปตามถนน กัดทุกคันที่ขวางข้างหน้าจนกระเด็น' },
+  { id: 'nitro', cat: 'run', name: 'ไนโตรคลั่ง', cd: 17, col: '#ff5a1e', col2: '#ffd06a', desc: 'พุ่งสุดแรง 2.8 วินาที ทิ้งทางเพลิงไว้ข้างหลัง ชนใครคนนั้นกระเด็น' },
+  { id: 'warp', cat: 'run', name: 'วาร์ป', cd: 23, col: '#a05aff', col2: '#ecd6ff', desc: 'เปิดประตูมิติ หายตัวไปโผล่ข้างหน้า 55 เมตรทันที' },
+  { id: 'train', cat: 'run', name: 'รถไฟแสง', cd: 28, col: '#28b8ff', col2: '#e8fbff', desc: 'กลายเป็นขบวนรถไฟ วิ่งตามรางเองด้วยความเร็วสูง 3 วินาที ไม่มีอะไรทำร้ายได้' },
+  { id: 'wings', cat: 'run', name: 'ปีกครุฑ', cd: 21, col: '#ffbe2e', col2: '#ff5a3c', desc: 'กางปีกทองบินเหนือถนน 4.5 วินาที เร็วขึ้น ข้ามกับดัก กระสุน และหัวคนอื่น' },
+  { id: 'shield', cat: 'def', name: 'โล่สะท้อน', cd: 22, col: '#38c8ff', col2: '#e2faff', desc: 'กันทุกอย่าง 5 วินาที กระสุนที่โดนจะเด้งกลับไปหาคนยิง' },
+  { id: 'yak', cat: 'def', name: 'ยักษ์คุ้มกัน', cd: 25, col: '#1fd07a', col2: '#ffd75a', desc: 'ยักษ์ทวารบาลลอยคุ้มกัน 5.5 วินาที เจ็บน้อยลง 60% และฟาดกระบองใส่ทุกคันที่เข้าใกล้' },
+  { id: 'drone', cat: 'def', name: 'ฝูงโดรน', cd: 22, col: '#5aff9a', col2: '#eafff2', desc: 'โดรน 4 ลำบินวน 8 วินาที ยิงคันใกล้ ๆ และสอยจรวดกับกระสุนใหญ่ที่พุ่งเข้ามา' },
+  { id: 'lotus', cat: 'def', name: 'บัวทอง', cd: 24, col: '#ffc83c', col2: '#ffb0cf', desc: 'ดอกบัวทองบานรอบรถ ซ่อม 60% ล้างทุกสถานะ เติมกระสุนเต็มทุกกระบอก แล้วส่งรถพุ่งไปข้างหน้า' },
+  { id: 'emp', cat: 'wild', name: 'คลื่นตัดไฟ', cd: 22, col: '#2fb4ff', col2: '#b8ecff', desc: 'ฟ้าผ่าทุกคันในระยะ 60 เมตร ยิงไม่ได้และช้าลง 3 วินาที' },
+  { id: 'hole', cat: 'wild', name: 'หลุมดำ', cd: 22, col: '#8a3cff', col2: '#ff9a3c', desc: 'เปิดหลุมดำกลางถนน 4 วินาที ดูดทุกคันที่ผ่านเข้าไปบดแล้วคายออกมา' },
+  { id: 'storm', cat: 'wild', name: 'พายุหมุน', cd: 23, col: '#7fd8c8', col2: '#e8fff8', desc: 'พายุงวงช้างวิ่งไล่ล่าคันข้างหน้า 6 วินาที โดนแล้วลอยคว้างขึ้นฟ้า' },
+  { id: 'time', cat: 'wild', name: 'หยุดเวลา', cd: 27, col: '#5c86ff', col2: '#ffe9a8', desc: 'ทุกคันในระยะ 110 เมตรและกระสุนของเขาช้าลงเกินครึ่ง 2.2 วินาที คุณวิ่งปกติ' },
 ];
 
 export const PAINTS = ['#e3172e', '#ff6a13', '#ffc400', '#f4f4f2', '#19b8c9', '#1657e0', '#6a2bd9', '#ff4f9a', '#1d1f2b', '#8fa3b0'];
@@ -93,17 +110,17 @@ export const partOf = id => PARTS.find(p => p.id === id) || null;
 const D = (body, wheels, lift, power, paint, trim, decal, num, slots) => { const [head, cab, tail] = body.split(' '), [wf, wr = wf] = wheels.split(' '); return { head, cab, tail, wf, wr, lift, power, paint, trim, decal, num, slots }; };
 export const PRESETS = [
   { name: 'ครบเครื่อง', ...D('pickup pickup bed', 'street', 1, 'over', 0, 3, 'stripe', 9, { nose: 'mg', roof: 'missile', deck: 'disc', tail: 'oil' }) },
-  { name: 'สายซิ่ง', ...D('needle jet racer', 'street', 0, 'nitro', 5, 2, 'flame', 7, { nose: 'mg', left: 'jet', right: 'jet', tail: 'nail' }) },
+  { name: 'สายซิ่ง', ...D('needle jet racer', 'street', 0, 'train', 5, 2, 'flame', 7, { nose: 'mg', left: 'jet', right: 'jet', tail: 'nail' }) },
   { name: 'รถถังดาบ', ...D('truck truck flat', 'spike', 1, 'slam', 8, 1, 'check', 88, { nose: 'cannon', deck: 'cannon', left: 'blade', right: 'blade', tail: 'mine' }) },
-  { name: 'ตุ๊กกวน', ...D('tuk tuk rocket', 'hover', 1, 'warp', 4, 7, 'stripe', 24, { nose: 'glue', roof: 'tesla', tail: 'oil' }) },
-  { name: 'ลูกผสมสายเผา', ...D('plow cage engine', 'mud', 2, 'shield', 1, 8, 'flame', 3, { fl: 'flame', fr: 'flame', tail: 'mine' }) },
+  { name: 'ตุ๊กกวน', ...D('tuk tuk rocket', 'hover', 1, 'storm', 4, 7, 'stripe', 24, { nose: 'glue', roof: 'tesla', tail: 'oil' }) },
+  { name: 'ลูกผสมสายเผา', ...D('plow cage engine', 'mud', 2, 'naga', 1, 8, 'flame', 3, { fl: 'flame', fr: 'flame', tail: 'mine' }) },
 ];
 export const RIVALS = [
-  { name: 'เจ๊ดาว', skill: .98, aggro: .8, line: 0, design: D('needle jet racer', 'street', 0, 'nitro', 7, 3, 'flame', 8, { nose: 'laser', deck: 'ice', tail: 'nail' }) },
-  { name: 'ช่างโอ๋', skill: 1.015, aggro: 1, line: -.25, design: D('truck truck flat', 'street mud', 1, 'slam', 6, 2, 'check', 10, { nose: 'cannon', roof: 'mg', left: 'armor', right: 'armor', deck: 'shotgun', tail: 'mine' }) },
-  { name: 'น้องมินต์', skill: .955, aggro: .9, line: .2, design: D('tuk tuk rocket', 'hover', 1, 'warp', 4, 7, 'stripe', 24, { nose: 'disc', roof: 'tesla', tail: 'glue' }) },
-  { name: 'ป๋าเดช', skill: .985, aggro: 1.1, line: .35, design: D('buggy cage engine', 'mud', 2, 'shield', 1, 8, 'flame', 66, { fl: 'flame', deck: 'missile', tail: 'mine' }) },
-  { name: 'โบ๊ทคลองเตย', skill: 1.01, aggro: 1, line: -.4, design: D('plow pickup bed', 'spike street', 1, 'over', 2, 8, 'stripe', 44, { nose: 'shotgun', roof: 'mg', left: 'blade', right: 'blade', tail: 'oil' }) },
+  { name: 'เจ๊ดาว', skill: .98, aggro: .8, line: 0, design: D('needle jet racer', 'street', 0, 'wings', 7, 3, 'flame', 8, { nose: 'laser', deck: 'ice', tail: 'nail' }) },
+  { name: 'ช่างโอ๋', skill: 1.015, aggro: 1, line: -.25, design: D('truck truck flat', 'street mud', 1, 'yak', 6, 2, 'check', 10, { nose: 'cannon', roof: 'mg', left: 'armor', right: 'armor', deck: 'shotgun', tail: 'mine' }) },
+  { name: 'น้องมินต์', skill: .955, aggro: .9, line: .2, design: D('tuk tuk rocket', 'hover', 1, 'hole', 4, 7, 'stripe', 24, { nose: 'disc', roof: 'tesla', tail: 'glue' }) },
+  { name: 'ป๋าเดช', skill: .985, aggro: 1.1, line: .35, design: D('buggy cage engine', 'mud', 2, 'meteor', 1, 8, 'flame', 66, { fl: 'flame', deck: 'missile', tail: 'mine' }) },
+  { name: 'โบ๊ทคลองเตย', skill: 1.01, aggro: 1, line: -.4, design: D('plow pickup bed', 'spike street', 1, 'drone', 2, 8, 'stripe', 44, { nose: 'shotgun', roof: 'mg', left: 'blade', right: 'blade', tail: 'oil' }) },
 ];
 
 export const LEVELS = [
