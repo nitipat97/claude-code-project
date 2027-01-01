@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { G, Kit } from './kit.js';
 import { POWERS, byId } from './data.js';
+import { safe } from './glsl.js';
 
 const PI = Math.PI, TAU = PI * 2, R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ease = t => 1 - (1 - t) ** 3, back = t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 const VS = `varying vec3 vN,vV,vP,vC; varying vec2 vU; uniform float time;
@@ -20,7 +21,7 @@ float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float
 float fr(){ return pow(1.-abs(dot(normalize(vN),normalize(vV))),1.7); } float ln(float d,float w){ return smoothstep(w,0.,abs(d)); }
 `;
 // สีออกมาแบบคูณอัลฟาแล้ว: a คือส่วนที่บังฉากหลัง จึงเห็นชัดทั้งสนามกลางวันและกลางคืน
-const mat = (time, body, col, col2, o = {}) => new THREE.ShaderMaterial({ uniforms: { time, k: { value: 1 }, c: { value: new THREE.Color(col) }, c2: { value: new THREE.Color(col2) } }, vertexShader: o.v ? VS.replace('/*V*/', o.v) : VS, fragmentShader: FN + `void main(){ vec3 q=vec3(0.); float a=0.; ${body} gl_FragColor=vec4(q,clamp(a,0.,1.)); }`, transparent: true, depthWrite: !!o.dw, side: o.one ? THREE.FrontSide : THREE.DoubleSide, vertexColors: !!o.vc, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
+const mat = (time, body, col, col2, o = {}) => new THREE.ShaderMaterial({ uniforms: { time, k: { value: 1 }, c: { value: new THREE.Color(col) }, c2: { value: new THREE.Color(col2) } }, vertexShader: safe(o.v ? VS.replace('/*V*/', o.v) : VS), fragmentShader: safe(FN + `void main(){ vec3 q=vec3(0.); float a=0.; ${body} gl_FragColor=vec4(q,clamp(a,0.,1.)); }`), transparent: true, depthWrite: !!o.dw, side: o.one ? THREE.FrontSide : THREE.DoubleSide, vertexColors: !!o.vc, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
 
 const F = {
   // วงเวทบนพื้น

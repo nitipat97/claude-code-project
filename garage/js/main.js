@@ -68,7 +68,7 @@ let last = performance.now();
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.25, Math.max(.001, (t - last) / 1000)); last = t; if (busy || document.hidden || window.__game.hold) return;
   if (screen === 'garage' || screen === 'tracks') { garage.update(Math.min(dt, .06), free, calm); if (screen === 'garage') { UI.placeSpots(garage.spots(), free); V.render(); } }
-  else if (RV) { if (RV.paused && !V.dirty) return; const i = poll(Math.min(dt, .05)); RV.update(dt, RV.Y && UI.menu() ? IDLE : i); UI.hud(dt); if (RV.Y) online(dt); V.render(); if (!RV.paused) V.tune(dt); if (screen === 'race' && RV.over > 3.4) finish(); }
+  else if (RV) { if (RV.paused && !V.dirty) return; const i = poll(Math.min(dt, .05)); RV.update(dt, RV.Y && UI.menu() ? IDLE : i); UI.hud(dt); if (RV.Y) online(dt); if (!RV.paused) V.tune(dt); V.render(); if (screen === 'race' && RV.over > 3.4) finish(); }
 }
 
 (async () => {

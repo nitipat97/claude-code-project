@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, Kit } from './kit.js';
 import { MATS, buildTrap } from './car.js';
+import { safe } from './glsl.js';
 
 const PI = Math.PI, R = Math.random, r1 = k => (R() - .5) * 2 * k, C = {}, col = (c, k = 1) => { const q = C[c + k] ||= new THREE.Color(c).multiplyScalar(k); return q; };
 const MAX = 2400;
@@ -69,10 +70,10 @@ export class FX {
   dispose() { this.scene.remove(this.root); this.root.traverse(o => { o.geometry?.dispose(); if (o.material && !Object.values(MATS).includes(o.material)) o.material.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
 }
 const SHV = 'varying vec3 vN,vV,vP; void main(){vP=position; vec4 m=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-m.xyz); gl_Position=projectionMatrix*m;}';
-export const shieldMat = time => new THREE.ShaderMaterial({ uniforms: { time, k: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: SHV, fragmentShader: `varying vec3 vN,vV,vP; uniform float time,k; void main(){ float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.); vec2 q=vec2(atan(vP.x,vP.z)*4.,vP.y*5.); float h=smoothstep(.42,.5,abs(fract(q.x+.5*floor(q.y))-.5))+smoothstep(.4,.5,abs(fract(q.y)-.5)); gl_FragColor=vec4(vec3(.25,.8,1.)*(f*2.2+h*.3*(.6+.4*sin(time*6.+vP.y*4.)))*k,1.);
+export const shieldMat = time => new THREE.ShaderMaterial({ uniforms: { time, k: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: safe(SHV), fragmentShader: safe(`varying vec3 vN,vV,vP; uniform float time,k; void main(){ float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.); vec2 q=vec2(atan(vP.x,vP.z)*4.,vP.y*5.); float h=smoothstep(.42,.5,abs(fract(q.x+.5*floor(q.y))-.5))+smoothstep(.4,.5,abs(fract(q.y)-.5)); gl_FragColor=vec4(vec3(.25,.8,1.)*(f*2.2+h*.3*(.6+.4*sin(time*6.+vP.y*4.)))*k,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
-}` });
+}`) });
 export const jetMat = time => new THREE.ShaderMaterial({ uniforms: { time, c: { value: new THREE.Color('#38c8ff') } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying float vT; varying vec3 vP; uniform float time; void main(){ vP=position; vT=-position.z; vec3 p=position; p.xy*=1.+.16*sin(time*50.+p.z*8.); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}', fragmentShader: `varying float vT; varying vec3 vP; uniform vec3 c; void main(){ float k=clamp(1.-vT,0.,1.); vec3 q=mix(c*2.2,vec3(3.,3.,3.4),smoothstep(.72,1.,k)); gl_FragColor=vec4(q*k*k,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>

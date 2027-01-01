@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Kit, G } from './kit.js';
 import { MATS } from './car.js';
 import { SCENES } from './scenery.js';
+import { safe } from './glsl.js';
 
 export const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const rng = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -49,7 +50,7 @@ void main(){ vec3 d=normalize(vD); float y=d.y; vec3 c=mix(low,mid,smoothstep(-.
 }`;
 export function makeSky(u) {
   const c = x => new THREE.Color(x), U = { top: { value: c(u.top) }, mid: { value: c(u.mid) }, low: { value: c(u.low) }, sunC: { value: c(u.sunC).multiplyScalar(u.sunK ?? 1) }, cloudC: { value: c(u.cloudC || '#fff') }, sunD: { value: new THREE.Vector3(...u.sun) }, sunS: { value: u.sunS ?? 1 }, stars: { value: u.stars || 0 }, cloud: { value: u.cloud || 0 }, cloudH: { value: u.cloudH || 1.3 }, time: { value: 0 } };
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1400, 48, 32), new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vD; void main(){vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SKY, side: THREE.BackSide, depthWrite: false, fog: false }));
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1400, 48, 32), new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vD; void main(){vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: safe(SKY), side: THREE.BackSide, depthWrite: false, fog: false }));
   m.renderOrder = -10; m.frustumCulled = false; m.userData.sky = U; return m;
 }
 
@@ -79,7 +80,7 @@ const CHEV = `varying vec2 vU; uniform float time; uniform vec3 a,b; void main()
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
-export const glowMat = (frag, U, o = {}) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec2 vU; varying vec3 vN, vV, vP; void main(){vU=uv; vP=position; vec4 w=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-w.xyz); gl_Position=projectionMatrix*w;}', fragmentShader: frag, ...o });
+export const glowMat = (frag, U, o = {}) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: safe('varying vec2 vU; varying vec3 vN, vV, vP; void main(){vU=uv; vP=position; vec4 w=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-w.xyz); gl_Position=projectionMatrix*w;}'), fragmentShader: safe(frag), ...o });
 
 export function buildWorld(T, renderer, Q) {
   const id = T.def.id, S = SCENES[id], root = new THREE.Group(), tick = [], W = { root, tick, T, S, Q, time: { value: 0 } };
